@@ -1,0 +1,27 @@
+api = "0.10"
+
+[buildpack]
+  id = "ballerina/ballerina"
+  name = "Ballerina Buildpack"
+  version = "0.1.0"
+  description = "Builds Ballerina packages into runnable images"
+  homepage = "https://github.com/ballerina-platform/ballerina-buildpacks"
+  keywords = ["ballerina"]
+
+  [[buildpack.licenses]]
+    type = "Apache-2.0"
+
+[[order]]
+
+  # A Paketo JVM provider placed before this composite can supply the jre plan entry instead.
+  [[order.group]]
+    id = "ballerina/jre"
+    version = "0.1.0"
+
+  [[order.group]]
+    id = "ballerina/distribution"
+    version = "0.1.0"
+
+  [[order.group]]
+    id = "ballerina/build"
+    version = "0.1.0"

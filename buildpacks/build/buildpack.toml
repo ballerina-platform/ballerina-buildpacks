@@ -1,0 +1,53 @@
+api = "0.10"
+
+[buildpack]
+  id = "ballerina/build"
+  name = "Ballerina Build Buildpack"
+  version = "0.1.0"
+  description = "Builds a Ballerina package with bal build and runs the executable JAR"
+  homepage = "https://github.com/ballerina-platform/ballerina-buildpacks"
+  keywords = ["ballerina"]
+
+  [[buildpack.licenses]]
+    type = "Apache-2.0"
+
+[[targets]]
+  os = "linux"
+  arch = "amd64"
+
+[[targets]]
+  os = "linux"
+  arch = "arm64"
+
+[metadata]
+  include-files = ["buildpack.toml", "bin/main", "bin/build", "bin/detect"]
+
+  [[metadata.configurations]]
+    build = true
+    default = ""
+    description = "the directory of the Ballerina package, relative to the application root"
+    name = "BP_BALLERINA_PROJECT_PATH"
+
+  [[metadata.configurations]]
+    build = true
+    default = ""
+    description = "extra arguments for bal build, split like a shell would but never run through one"
+    name = "BP_BALLERINA_BUILD_ARGS"
+
+  [[metadata.configurations]]
+    build = true
+    default = "true"
+    description = "pass --sticky so dependency versions stay as Dependencies.toml records them"
+    name = "BP_BALLERINA_STICKY"
+
+  [[metadata.configurations]]
+    build = true
+    default = "false"
+    description = "pass --offline; packages must already be in the Central cache"
+    name = "BP_BALLERINA_OFFLINE"
+
+  [[metadata.configurations]]
+    build = true
+    default = ""
+    description = "colon-separated globs, relative to the package, of files to keep in the image next to the JAR, e.g. resources/**"
+    name = "BP_BALLERINA_INCLUDE_FILES"

@@ -1,2 +1,72 @@
-# ballerina-buildpacks
-Cloud Native Buildpacks for building Ballerina applications into container images
+# Ballerina Buildpacks
+
+Cloud Native Buildpacks that turn a Ballerina package into a runnable OCI image, with no
+Dockerfile.
+
+```
+pack build my-service --builder <ballerina builder> --path ./my-service
+docker run -p 9090:9090 my-service
+```
+
+## What's here
+
+| Path | What it is |
+|---|---|
+| `buildpacks/jre` | `ballerina/jre`: installs the Temurin JRE the distribution needs (build and launch layer) |
+| `buildpacks/distribution` | `ballerina/distribution`: decides the Ballerina version and installs `bal` (build-only layer) |
+| `buildpacks/build` | `ballerina/build`: runs `bal build`, caches Central packages, makes the JAR the start command |
+| `buildpacks/ballerina` | `ballerina/ballerina`: the composite users reference |
+| `builders/noble` | Builder on Paketo's Ubuntu 24.04 Noble images |
+| `internal/` | Shared code: project parsing, version resolution, Central client |
+| `tools/manifest-gen` | Regenerates the dependency lists in the jre and distribution `buildpack.toml` |
+| `samples/` | Apps used to try the builder |
+
+## How the version is chosen
+
+`ballerina/distribution` picks the version during detect. The first of these that is set wins:
+
+1. `BP_BALLERINA_VERSION`: an exact version, a constraint such as `2201.13.*`, or `latest`
+2. `Ballerina.toml` → `[package].distribution`
+3. `Dependencies.toml` → `[ballerina].distribution-version`
+4. The newest distribution this buildpack lists. The build log warns that it isn't pinned.
+
+The Java release comes from the JRE Central declares for that distribution. `ballerina/jre` installs
+the newest Temurin JRE of that release, unless `BP_JVM_VERSION` says otherwise.
+
+## Configuration
+
+| Variable | Default | |
+|---|---|---|
+| `BP_BALLERINA_VERSION` | | See above |
+| `BP_BALLERINA_PROJECT_PATH` | | Package directory, relative to the app root |
+| `BP_BALLERINA_BUILD_ARGS` | | Extra `bal build` arguments. Split like a shell would, never run through one. `--cloud`, `--output`/`-o` and `--graalvm` are rejected |
+| `BP_BALLERINA_STICKY` | `true` | Pass `--sticky` |
+| `BP_BALLERINA_OFFLINE` | `false` | Pass `--offline` |
+| `BP_BALLERINA_INCLUDE_FILES` | | Colon-separated globs (relative to the package, `**` allowed) of files to keep in the working directory, e.g. `resources/**`. `Config.toml` is never kept |
+| `BP_JVM_VERSION` | from the distribution | Java release, e.g. `21` |
+
+A service binding of type `ballerina-settings` with a `Settings.toml` key is used for the build,
+for example for a Central access token. It is removed afterwards and never cached or shipped.
+
+Later buildpacks find a copy of `target/` at `$BALLERINA_BUILD_OUTPUT_DIR`.
+
+## Develop
+
+Needs Go (the toolchain in `go.mod` downloads automatically), Docker and `pack`.
+
+```
+make test                 # unit tests
+make builder              # compile for the Docker daemon's arch and create a local builder
+make sample               # build samples/hello-service with it
+make manifest             # refresh the dependency lists from Ballerina Central and Adoptium
+```
+
+`pack` only keeps a builder for the daemon's own architecture locally. To build for the other one,
+publish to a registry:
+
+```
+docker run -d --name bp-registry -p 5005:5000 registry:2
+PUBLISH=true BUILDER_IMAGE=localhost:5005/ballerina-builder:noble-amd64 scripts/package.sh amd64
+pack build localhost:5005/hello:amd64 --builder localhost:5005/ballerina-builder:noble-amd64 \
+  --path samples/hello-service --platform linux/amd64 --publish --trust-builder
+```

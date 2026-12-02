@@ -1,0 +1,57 @@
+package build_test
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/ballerina-platform/ballerina-buildpacks/buildpacks/build/build"
+)
+
+func TestArgs(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		in   build.Options
+		want []string
+	}{
+		{"defaults", build.Options{Sticky: true}, []string{"build", "--sticky"}},
+		{"offline", build.Options{Sticky: true, Offline: true}, []string{"build", "--sticky", "--offline"}},
+		{"not sticky", build.Options{}, []string{"build"}},
+		{"extra args keep quoting", build.Options{ExtraArgs: `--export-openapi --target-dir "out dir"`}, []string{"build", "--export-openapi", "--target-dir", "out dir"}},
+		{"no expansion", build.Options{ExtraArgs: `$(whoami) $HOME`}, []string{"build", "$(whoami)", "$HOME"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := build.Args(tc.in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestArgsRejectsOwnedFlags(t *testing.T) {
+	for _, extra := range []string{"--cloud=k8s", "--cloud k8s", "-o x.jar", "--output=x", "--graalvm"} {
+		_, err := build.Args(build.Options{ExtraArgs: extra})
+		if err == nil || !strings.Contains(err.Error(), "cannot contain") {
+			t.Errorf("%q: expected rejection, got %v", extra, err)
+		}
+	}
+}
+
+func TestArgsRejectsShellOperators(t *testing.T) {
+	for _, extra := range []string{"--offline ; rm -rf /", "--a && --b", "--a | tee x"} {
+		_, err := build.Args(build.Options{ExtraArgs: extra})
+		if err == nil || !strings.Contains(err.Error(), "shell operator") {
+			t.Errorf("%q: expected rejection, got %v", extra, err)
+		}
+	}
+}
+
+func TestArgsRejectsUnbalancedQuotes(t *testing.T) {
+	if _, err := build.Args(build.Options{ExtraArgs: `--x "unterminated`}); err == nil {
+		t.Error("expected a parse error")
+	}
+}
