@@ -26,10 +26,12 @@ if [[ -n "${platform}" && -z "${registry}" ]]; then
 fi
 
 logs="$(mktemp -d)"
-# Everything the cases create is named bp-it-*, so cleanup can find it from any subshell.
+# Everything the cases create is named ${prefix}*, so cleanup can find it from any subshell and
+# leaves another run's containers and images alone.
+prefix="bp-it-$$-"
 cleanup() {
-  docker ps -aq --filter name=^bp-it- | xargs docker rm -f >/dev/null 2>&1 || true
-  docker images --format '{{.Repository}}' | grep -E '(^|/)bp-it-' | sort -u |
+  docker ps -aq --filter "name=^${prefix}" | xargs docker rm -f >/dev/null 2>&1 || true
+  docker images --format '{{.Repository}}' | grep -E "(^|/)${prefix}" | sort -u |
     xargs docker rmi -f >/dev/null 2>&1 || true
   rm -rf "${logs}"
 }
@@ -43,10 +45,10 @@ fail() { printf '  %s\n' "$*" >&2; exit 1; }
 # The build log is kept in ${logs}/<name>.log; it is printed if the build fails.
 build() {
   local name="$1" path="$2"; shift 2
-  local image="bp-it-${name}"
+  local image="${prefix}${name}"
   local args=(--builder "${builder}" --path "${path}" --trust-builder --pull-policy if-not-present)
   if [[ -n "${registry}" ]]; then
-    image="${registry}/bp-it-${name}"
+    image="${registry}/${prefix}${name}"
     args+=(--publish --network host)
   fi
   if [[ -n "${platform}" ]]; then args+=(--platform "${platform}"); fi
@@ -60,7 +62,7 @@ build() {
 # start <name> <image> <port> [docker args...]: runs the image and prints the host port.
 start() {
   local name="$1" image="$2" port="$3"; shift 3
-  local container="bp-it-${name}"
+  local container="${prefix}${name}"
   local args=(-d --name "${container}" -p "127.0.0.1::${port}")
   if [[ -n "${platform}" ]]; then args+=(--platform "${platform}"); fi
   docker run "${args[@]}" "$@" "${image}" >/dev/null || fail "docker run ${name}"
@@ -114,7 +116,7 @@ case_project_path() {
 }
 
 case_counting_words() {
-  local image port container=bp-it-counting-words deadline
+  local image port container="${prefix}counting-words" deadline
   image="$(build counting-words "${root}/integration/apps/counting_words")"
   # The app writes data/ at runtime. Files in the image belong to the build user and are
   # read-only for the run user, so the writable directory is mounted.
