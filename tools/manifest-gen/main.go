@@ -183,7 +183,7 @@ func jreSection(jres []jre) string {
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"
     uri = "https://openjdk.org/legal/gplv2+ce.html"
-`, j.kind, strings.ToUpper(string(j.kind)), j.version, j.uri, j.sha256, j.arch, j.kind, j.purlVersion, j.arch, j.cpeVersion)
+`, j.kind, strings.ToUpper(string(j.kind)), j.version, j.uri, j.sha256, j.arch, j.kind, strings.ReplaceAll(j.purlVersion, "+", "%2B"), j.arch, j.cpeVersion)
 	}
 	return b.String()
 }
@@ -238,7 +238,8 @@ type adoptiumVersion struct {
 // constraint matching, so "11.*" still selects the entry.
 //
 // The PURL and CPE carry the OpenJDK version as Adoptium names the release (11.0.33.1+1), and the
-// CPE drops the build (11.0.33.1).
+// CPE drops the build (11.0.33.1). jreSection writes the + as %2B in the PURL, as the PURL spec
+// requires.
 func (v adoptiumVersion) versions() (version, purl, cpe string, err error) {
 	feature := fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Security)
 	if v.Patch > 0 {

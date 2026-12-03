@@ -122,6 +122,13 @@ func TestBuildpacksDeclareCycloneDX(t *testing.T) {
 	}
 }
 
+func TestBallerinaPackageEncodesBuildMetadata(t *testing.T) {
+	c := sbom.BallerinaPackage("acme", "greeter", "0.1.0+build.1")
+	if c.PackageURL != "pkg:generic/acme/greeter@0.1.0%2Bbuild.1" || c.BOMRef != c.PackageURL || c.Version != "0.1.0+build.1" {
+		t.Errorf("got %+v", c)
+	}
+}
+
 func TestBallerinaPackage(t *testing.T) {
 	c := sbom.BallerinaPackage("ballerina", "http", "2.14.1")
 	if c.PackageURL != "pkg:generic/ballerina/http@2.14.1" || c.Group != "ballerina" || c.Name != "http" ||

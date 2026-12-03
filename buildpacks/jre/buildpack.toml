@@ -44,7 +44,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.33.1%2B1/OpenJDK11U-jre_x64_linux_hotspot_11.0.33.1_1.tar.gz"
   checksum = "sha256:e32167b352a56497b0ac401409321c00948e0a4131d9d1f92abf0f901e7bf62d"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jre@11.0.33.1+1?arch=amd64"]
+  purls = ["pkg:generic/eclipse-temurin-jre@11.0.33.1%2B1?arch=amd64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:11.0.33.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -58,7 +58,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.33.1%2B1/OpenJDK11U-jre_aarch64_linux_hotspot_11.0.33.1_1.tar.gz"
   checksum = "sha256:f4e3f4c65854641062d33948ac4b6d9462ca24011a5a7fd118f14c8b016b60fd"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jre@11.0.33.1+1?arch=arm64"]
+  purls = ["pkg:generic/eclipse-temurin-jre@11.0.33.1%2B1?arch=arm64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:11.0.33.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -72,7 +72,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jre_x64_linux_hotspot_17.0.21.1_2.tar.gz"
   checksum = "sha256:5a092a0bc21de4c3d855480edd7945be9cfe157b38cdb84dac280511893bb009"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jre@17.0.21.1+2?arch=amd64"]
+  purls = ["pkg:generic/eclipse-temurin-jre@17.0.21.1%2B2?arch=amd64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:17.0.21.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -86,7 +86,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jre_aarch64_linux_hotspot_17.0.21.1_2.tar.gz"
   checksum = "sha256:ed968eb2cde06ba38c3d957956cab7faced9181aaeebed4904f89e2e6efa8d11"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jre@17.0.21.1+2?arch=arm64"]
+  purls = ["pkg:generic/eclipse-temurin-jre@17.0.21.1%2B2?arch=arm64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:17.0.21.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -100,7 +100,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz"
   checksum = "sha256:18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jre@21.0.13.1+2?arch=amd64"]
+  purls = ["pkg:generic/eclipse-temurin-jre@21.0.13.1%2B2?arch=amd64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:21.0.13.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -114,7 +114,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_aarch64_linux_hotspot_21.0.13.1_2.tar.gz"
   checksum = "sha256:52bc58323d9266538a6361a3cf8365fc1186dd9510d7f33f623681c4aabb7e72"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jre@21.0.13.1+2?arch=arm64"]
+  purls = ["pkg:generic/eclipse-temurin-jre@21.0.13.1%2B2?arch=arm64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:21.0.13.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -128,7 +128,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz"
   checksum = "sha256:2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jre@25.0.5.1+2?arch=amd64"]
+  purls = ["pkg:generic/eclipse-temurin-jre@25.0.5.1%2B2?arch=amd64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:25.0.5.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -142,7 +142,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_aarch64_linux_hotspot_25.0.5.1_2.tar.gz"
   checksum = "sha256:c6161dcfb365024fbfbcda265343d562d6f821c78dd8e7aeaeaf294893f6ff8b"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jre@25.0.5.1+2?arch=arm64"]
+  purls = ["pkg:generic/eclipse-temurin-jre@25.0.5.1%2B2?arch=arm64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:25.0.5.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -156,7 +156,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.33.1%2B1/OpenJDK11U-jdk_x64_linux_hotspot_11.0.33.1_1.tar.gz"
   checksum = "sha256:3119b6dd17543e8e61fd0186f9325414bf2601270bf1edf8a314b9a51c5fb89d"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jdk@11.0.33.1+1?arch=amd64"]
+  purls = ["pkg:generic/eclipse-temurin-jdk@11.0.33.1%2B1?arch=amd64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:11.0.33.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -170,7 +170,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.33.1%2B1/OpenJDK11U-jdk_aarch64_linux_hotspot_11.0.33.1_1.tar.gz"
   checksum = "sha256:275b8e9f4c8892d6cbe1a2009e39124d46f8a22944c9b5722c81edd327947692"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jdk@11.0.33.1+1?arch=arm64"]
+  purls = ["pkg:generic/eclipse-temurin-jdk@11.0.33.1%2B1?arch=arm64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:11.0.33.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -184,7 +184,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz"
   checksum = "sha256:0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jdk@17.0.21.1+2?arch=amd64"]
+  purls = ["pkg:generic/eclipse-temurin-jdk@17.0.21.1%2B2?arch=amd64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:17.0.21.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -198,7 +198,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_aarch64_linux_hotspot_17.0.21.1_2.tar.gz"
   checksum = "sha256:1d808f4b558e9de63d8ba3ead21ffc8b9de204894eff3c19d52c1480aa17cc58"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jdk@17.0.21.1+2?arch=arm64"]
+  purls = ["pkg:generic/eclipse-temurin-jdk@17.0.21.1%2B2?arch=arm64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:17.0.21.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -212,7 +212,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz"
   checksum = "sha256:bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jdk@21.0.13.1+2?arch=amd64"]
+  purls = ["pkg:generic/eclipse-temurin-jdk@21.0.13.1%2B2?arch=amd64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:21.0.13.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -226,7 +226,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.13.1_2.tar.gz"
   checksum = "sha256:8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jdk@21.0.13.1+2?arch=arm64"]
+  purls = ["pkg:generic/eclipse-temurin-jdk@21.0.13.1%2B2?arch=arm64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:21.0.13.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -240,7 +240,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
   checksum = "sha256:760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jdk@25.0.5.1+2?arch=amd64"]
+  purls = ["pkg:generic/eclipse-temurin-jdk@25.0.5.1%2B2?arch=amd64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:25.0.5.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
@@ -254,7 +254,7 @@ api = "0.10"
   uri = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_aarch64_linux_hotspot_25.0.5.1_2.tar.gz"
   checksum = "sha256:c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jdk@25.0.5.1+2?arch=arm64"]
+  purls = ["pkg:generic/eclipse-temurin-jdk@25.0.5.1%2B2?arch=arm64"]
   cpes = ["cpe:2.3:a:eclipse:temurin:25.0.5.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]

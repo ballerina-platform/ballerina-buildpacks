@@ -85,9 +85,10 @@ func ForDependency(dep libpak.BuildModuleDependency, tool Tool) *cdx.BOM {
 }
 
 // BallerinaPackage describes a Ballerina package. There is no registered PURL type for Ballerina,
-// so the PURL is generic with the org as its namespace: pkg:generic/ballerina/http@2.14.1.
+// so the PURL is generic with the org as its namespace: pkg:generic/ballerina/http@2.14.1. A
+// version with build metadata has its + percent-encoded, as the PURL spec requires.
 func BallerinaPackage(org, name, version string) cdx.Component {
-	purl := fmt.Sprintf("pkg:generic/%s/%s@%s", org, name, version)
+	purl := fmt.Sprintf("pkg:generic/%s/%s@%s", org, name, strings.ReplaceAll(version, "+", "%2B"))
 	return cdx.Component{
 		BOMRef:     purl,
 		Type:       cdx.ComponentTypeLibrary,
