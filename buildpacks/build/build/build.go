@@ -65,9 +65,10 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 
 	extra, _ := cr.Resolve("BP_BALLERINA_BUILD_ARGS")
 	opts := Options{
-		Sticky:    cr.ResolveBool("BP_BALLERINA_STICKY"),
-		Offline:   cr.ResolveBool("BP_BALLERINA_OFFLINE"),
-		ExtraArgs: extra,
+		Sticky:        cr.ResolveBool("BP_BALLERINA_STICKY"),
+		Offline:       cr.ResolveBool("BP_BALLERINA_OFFLINE"),
+		ExtraArgs:     extra,
+		ExtensionArgs: os.Getenv(ExtraBuildArgsEnv),
 	}
 	args, err := Args(opts)
 	if err != nil {

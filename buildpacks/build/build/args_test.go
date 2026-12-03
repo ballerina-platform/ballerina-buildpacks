@@ -71,3 +71,31 @@ func TestTestArgs(t *testing.T) {
 		}
 	}
 }
+
+func TestArgsFromExtensions(t *testing.T) {
+	got, err := build.Args(build.Options{
+		Sticky:        true,
+		ExtensionArgs: " --export-openapi --observability-included",
+		ExtraArgs:     "--target-dir out",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"build", "--sticky", "--export-openapi", "--observability-included", "--target-dir", "out"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestArgsFromExtensionsAreChecked(t *testing.T) {
+	for extra, want := range map[string]string{
+		"--cloud=docker":           "BALLERINA_EXTRA_BUILD_ARGS cannot contain --cloud",
+		"--export-openapi; rm -rf": "BALLERINA_EXTRA_BUILD_ARGS \"--export-openapi; rm -rf\" contains a shell operator",
+		`--x "unterminated`:        "unable to parse BALLERINA_EXTRA_BUILD_ARGS",
+	} {
+		_, err := build.Args(build.Options{ExtensionArgs: extra})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: expected %q, got %v", extra, want, err)
+		}
+	}
+}

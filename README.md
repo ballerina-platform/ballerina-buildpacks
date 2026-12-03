@@ -70,7 +70,35 @@ JRE is older than the distribution needs.
 A service binding of type `ballerina-settings` with a `Settings.toml` key is used for the build,
 for example for a Central access token. It is removed afterwards and never cached or shipped.
 
-Later buildpacks find a copy of `target/` at `$BALLERINA_BUILD_OUTPUT_DIR`.
+## Extending
+
+A platform can add its own buildpacks around these ones, for example in a builder whose order is
+`ballerina/jre`, `ballerina/distribution`, your buildpack, `ballerina/build`, then another of yours.
+Environment variables a buildpack sets in a layer's build environment reach only the buildpacks
+after it.
+
+`ballerina/distribution` sets these in its layer's build environment:
+
+| Variable | Example | |
+|---|---|---|
+| `BALLERINA_VERSION` | `2201.13.7` | The distribution that builds the app; `bal` is on `PATH` |
+| `BALLERINA_JAVA_VERSION` | `21` | The Java release that distribution needs |
+
+`ballerina/build` reads `BALLERINA_EXTRA_BUILD_ARGS`, extra `bal build` arguments from buildpacks
+ordered before it, kept apart from the user's `BP_BALLERINA_BUILD_ARGS`. Append to it rather than
+overriding it, with a space as the delimiter, so several buildpacks can add arguments. With libcnb:
+
+```go
+layer.BuildEnvironment.Append("BALLERINA_EXTRA_BUILD_ARGS", " ", "--export-openapi")
+```
+
+It is parsed like `BP_BALLERINA_BUILD_ARGS`: split like a shell would, never run through one, and
+shell operators, `--cloud`, `--output`/`-o` and `--graalvm` are rejected. These arguments come before
+the user's on the `bal build` command line.
+
+`ballerina/build` copies `target/` to a build-only layer, and later buildpacks find it at
+`$BALLERINA_BUILD_OUTPUT_DIR`, for example to read generated OpenAPI specs. The image doesn't
+include it.
 
 ## Develop
 

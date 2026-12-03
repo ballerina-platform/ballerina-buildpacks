@@ -120,11 +120,17 @@ func (d Distribution) Contribute(layer *libcnb.Layer) error {
 	if err := d.contribute(layer); err != nil {
 		return err
 	}
-	// Set on every build, including when the cached layer is reused.
-	if d.JavaVersion != "" {
-		layer.BuildEnvironment.Override(version.JavaVersionEnv, d.JavaVersion)
-	}
+	SetBuildEnvironment(layer, d.LayerContributor.Dependency.Version, d.JavaVersion)
 	return nil
+}
+
+// SetBuildEnvironment tells later buildpacks which distribution was installed and which Java
+// release it needs. It runs on every build, including when the cached layer is reused.
+func SetBuildEnvironment(layer *libcnb.Layer, ballerinaVersion, javaVersion string) {
+	layer.BuildEnvironment.Override(version.VersionEnv, ballerinaVersion)
+	if javaVersion != "" {
+		layer.BuildEnvironment.Override(version.JavaVersionEnv, javaVersion)
+	}
 }
 
 func (d Distribution) contribute(layer *libcnb.Layer) error {
