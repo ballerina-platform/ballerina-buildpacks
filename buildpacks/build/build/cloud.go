@@ -2,6 +2,7 @@ package build
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -120,6 +121,9 @@ func ResolveCloudFiles(appDir, pkgDir string, files []project.CopyFile) ([]Cloud
 		if err != nil {
 			return nil, fmt.Errorf("Cloud.toml: unable to find sourceFile %q\n%w", f.SourceFile, err)
 		}
+		if err := linksStayInside(appDir, src); err != nil {
+			return nil, fmt.Errorf("Cloud.toml: sourceFile %q %w", f.SourceFile, err)
+		}
 
 		target := f.Target
 		if !path.IsAbs(target) {
@@ -135,6 +139,41 @@ func ResolveCloudFiles(appDir, pkgDir string, files []project.CopyFile) ([]Cloud
 		out = append(out, CloudFile{Source: src, Target: target, Path: strings.TrimPrefix(target, "/")})
 	}
 	return out, nil
+}
+
+// linksStayInside fails when src, or a file under it, is a symlink that resolves outside appDir.
+// Copying follows symlinks, so such a link would put a file from elsewhere on the build machine,
+// such as a binding's secret, in the image.
+func linksStayInside(appDir, src string) error {
+	root, err := filepath.EvalSymlinks(appDir)
+	if err != nil {
+		return err
+	}
+	inside := func(p string) error {
+		real, err := filepath.EvalSymlinks(p)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, real)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("links to %s, outside the application", real)
+		}
+		return nil
+	}
+	if err := inside(src); err != nil {
+		return err
+	}
+	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			if err := inside(p); err != nil {
+				return fmt.Errorf("contains %s, which %w", p, err)
+			}
+		}
+		return nil
+	})
 }
 
 // cloudFiles puts the Cloud.toml copy files in a launch layer. Config.toml files are added to

@@ -103,6 +103,37 @@ func TestResolveCloudFilesRejects(t *testing.T) {
 	}
 }
 
+func TestResolveCloudFilesRejectsLinksOutside(t *testing.T) {
+	app, pkg := cloudApp(t)
+	secret := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(secret, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, filepath.Join(pkg, "token")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(pkg, "linked"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, filepath.Join(pkg, "linked", "token")); err != nil {
+		t.Fatal(err)
+	}
+	for _, src := range []string{"token", "linked"} {
+		_, err := build.ResolveCloudFiles(app, pkg, []project.CopyFile{{SourceFile: src, Target: "/x/"}})
+		if err == nil || !strings.Contains(err.Error(), "outside the application") {
+			t.Errorf("%s: expected a link outside the application, got %v", src, err)
+		}
+	}
+
+	// A link that stays inside the application is copied as usual.
+	if err := os.Symlink(filepath.Join(pkg, "conf", "Config.toml"), filepath.Join(pkg, "config-link")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := build.ResolveCloudFiles(app, pkg, []project.CopyFile{{SourceFile: "config-link", Target: "/x/"}}); err != nil {
+		t.Errorf("link inside the application: %v", err)
+	}
+}
+
 // cloudBal stands in for bal build and writes the JAR.
 type cloudBal struct{}
 
