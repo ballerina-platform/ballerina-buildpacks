@@ -161,6 +161,7 @@ Needs Go (the toolchain in `go.mod` downloads automatically), Docker and `pack`.
 make test                 # unit tests
 make builder              # compile for the Docker daemon's arch and create a local builder
 make sample               # build samples/hello-service with it
+make integration          # build the apps in integration/ with it and check the images work
 make manifest             # refresh the dependency lists from Ballerina Central and Adoptium
 ```
 
