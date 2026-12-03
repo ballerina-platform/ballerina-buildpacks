@@ -53,3 +53,17 @@ func Args(o Options) ([]string, error) {
 	}
 	return append(args, extra...), nil
 }
+
+// TestArgs returns the arguments for bal test, which runs before bal build when
+// BP_BALLERINA_RUN_TESTS is true. It shares the flags that decide how dependencies resolve with
+// bal build. BP_BALLERINA_BUILD_ARGS holds bal build arguments, so it doesn't apply.
+func TestArgs(o Options) []string {
+	args := []string{"test"}
+	if o.Sticky {
+		args = append(args, "--sticky")
+	}
+	if o.Offline {
+		args = append(args, "--offline")
+	}
+	return args
+}

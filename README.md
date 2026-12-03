@@ -58,6 +58,7 @@ the newest Temurin JRE of that release, unless `BP_JVM_VERSION` says otherwise.
 | `BP_BALLERINA_BUILD_ARGS` | | Extra `bal build` arguments. Split like a shell would, never run through one. `--cloud`, `--output`/`-o` and `--graalvm` are rejected |
 | `BP_BALLERINA_STICKY` | `true` | Pass `--sticky` |
 | `BP_BALLERINA_OFFLINE` | `false` | Pass `--offline`, and don't download distributions this buildpack doesn't list |
+| `BP_BALLERINA_RUN_TESTS` | `false` | Run `bal test`, with the same `--sticky` and `--offline` flags, before `bal build`. A test failure fails the build. `bal build` itself never runs tests. On 2201.0.x, `bal test` has no `--sticky`, so set `BP_BALLERINA_STICKY=false` as well |
 | `BP_BALLERINA_INCLUDE_FILES` | | Colon-separated globs (relative to the package, `**` allowed) of files to keep in the working directory, e.g. `resources/**`. `Config.toml` is never kept |
 | `BP_JVM_VERSION` | from the distribution | Java release, e.g. `21` |
 

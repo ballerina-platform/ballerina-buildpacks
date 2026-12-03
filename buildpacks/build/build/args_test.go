@@ -55,3 +55,19 @@ func TestArgsRejectsUnbalancedQuotes(t *testing.T) {
 		t.Error("expected a parse error")
 	}
 }
+
+func TestTestArgs(t *testing.T) {
+	for _, tc := range []struct {
+		in   build.Options
+		want []string
+	}{
+		{build.Options{Sticky: true}, []string{"test", "--sticky"}},
+		{build.Options{Sticky: true, Offline: true}, []string{"test", "--sticky", "--offline"}},
+		{build.Options{}, []string{"test"}},
+		{build.Options{Sticky: true, ExtraArgs: "--export-openapi"}, []string{"test", "--sticky"}},
+	} {
+		if got := build.TestArgs(tc.in); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("TestArgs(%+v) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

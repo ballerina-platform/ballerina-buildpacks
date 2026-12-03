@@ -48,6 +48,12 @@ api = "0.10"
 
   [[metadata.configurations]]
     build = true
+    default = "false"
+    description = "run bal test before bal build; a test failure fails the build"
+    name = "BP_BALLERINA_RUN_TESTS"
+
+  [[metadata.configurations]]
+    build = true
     default = ""
     description = "colon-separated globs, relative to the package, of files to keep in the image next to the JAR, e.g. resources/**"
     name = "BP_BALLERINA_INCLUDE_FILES"

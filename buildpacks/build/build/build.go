@@ -61,11 +61,12 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 	}
 
 	extra, _ := cr.Resolve("BP_BALLERINA_BUILD_ARGS")
-	args, err := Args(Options{
+	opts := Options{
 		Sticky:    cr.ResolveBool("BP_BALLERINA_STICKY"),
 		Offline:   cr.ResolveBool("BP_BALLERINA_OFFLINE"),
 		ExtraArgs: extra,
-	})
+	}
+	args, err := Args(opts)
 	if err != nil {
 		return result, err
 	}
@@ -96,15 +97,14 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 			"that is expected here, because this buildpack builds the image instead", p.Cloud)
 	}
 
-	b.Logger.Headerf("Running bal %s", strings.Join(args, " "))
-	if err := b.Executor.Execute(effect.Execution{
-		Command: "bal",
-		Args:    args,
-		Dir:     dir,
-		Env:     append(os.Environ(), BallerinaHomeEnv+"="+cache.Path),
-		Stdout:  b.Logger.BodyWriter(),
-		Stderr:  b.Logger.BodyWriter(),
-	}); err != nil {
+	if cr.ResolveBool("BP_BALLERINA_RUN_TESTS") {
+		if err := b.bal(TestArgs(opts), dir, cache.Path); err != nil {
+			return result, fmt.Errorf("bal test failed, so the image was not built. Tests run because "+
+				"BP_BALLERINA_RUN_TESTS is true; fix the failing tests, or set it to false to skip them\n%w", err)
+		}
+	}
+
+	if err := b.bal(args, dir, cache.Path); err != nil {
 		return result, fmt.Errorf("bal build failed\n%w", err)
 	}
 
@@ -139,6 +139,19 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 	}
 
 	return result, nil
+}
+
+// bal runs bal in the package directory, with the Central cache layer as its home.
+func (b Build) bal(args []string, dir, home string) error {
+	b.Logger.Headerf("Running bal %s", strings.Join(args, " "))
+	return b.Executor.Execute(effect.Execution{
+		Command: "bal",
+		Args:    args,
+		Dir:     dir,
+		Env:     append(os.Environ(), BallerinaHomeEnv+"="+home),
+		Stdout:  b.Logger.BodyWriter(),
+		Stderr:  b.Logger.BodyWriter(),
+	})
 }
 
 // replaceSource empties the application directory, then puts back the included files at their
