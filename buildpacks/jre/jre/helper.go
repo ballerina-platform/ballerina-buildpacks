@@ -10,7 +10,6 @@ import (
 	"github.com/buildpacks/libcnb/v2"
 	"github.com/paketo-buildpacks/libpak/v2/log"
 	"github.com/paketo-buildpacks/libpak/v2/sherpa"
-	"golang.org/x/sys/unix"
 
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/cacerts"
 )
@@ -60,9 +59,8 @@ func (h Helper) Contribute(layer *libcnb.Layer) error {
 }
 
 // RuntimeCertificates is the exec.d program that adds the certificates in ca-certificates
-// bindings, present when the container starts, to the JVM's truststore. When the truststore in
-// the image can't be written (the usual case: it belongs to the build user), it works on a copy
-// and points the JVM at the copy through JAVA_TOOL_OPTIONS.
+// bindings, present when the container starts, to a copy of the JVM's truststore, and points the
+// JVM at the copy through JAVA_TOOL_OPTIONS.
 type RuntimeCertificates struct {
 	Getenv  func(string) string
 	TempDir string
@@ -94,20 +92,17 @@ func (r RuntimeCertificates) Execute() (map[string]string, error) {
 	if javaHome == "" {
 		return nil, fmt.Errorf("JAVA_HOME is not set, so there is no truststore to add %s bindings to", cacerts.BindingType)
 	}
-	truststore := TruststorePath(javaHome)
-	var env map[string]string
-	if unix.Access(truststore, unix.W_OK) != nil {
-		copied := filepath.Join(r.TempDir, "ballerina-truststore")
-		if err := sherpa.CopyFileFrom(truststore, copied); err != nil {
-			return nil, fmt.Errorf("unable to copy the truststore %s to %s, which %s bindings need\n%w", truststore, copied, cacerts.BindingType, err)
-		}
-		if err := os.Chmod(copied, 0o600); err != nil {
-			return nil, err
-		}
-		truststore = copied
-		opts := strings.TrimSpace(r.Getenv("JAVA_TOOL_OPTIONS") + " -Djavax.net.ssl.trustStore=" + copied)
-		env = map[string]string{"JAVA_TOOL_OPTIONS": opts}
+	// Always a copy: the image's truststore stays as built, so a binding removed before a restart
+	// is no longer trusted, even in a container that keeps its filesystem.
+	truststore := filepath.Join(r.TempDir, "ballerina-truststore")
+	if err := sherpa.CopyFileFrom(TruststorePath(javaHome), truststore); err != nil {
+		return nil, fmt.Errorf("unable to copy the truststore %s to %s, which %s bindings need\n%w", TruststorePath(javaHome), truststore, cacerts.BindingType, err)
 	}
+	if err := os.Chmod(truststore, 0o600); err != nil {
+		return nil, err
+	}
+	opts := strings.TrimSpace(r.Getenv("JAVA_TOOL_OPTIONS") + " -Djavax.net.ssl.trustStore=" + truststore)
+	env := map[string]string{"JAVA_TOOL_OPTIONS": opts}
 
 	if err := cacerts.Import(truststore, certs); err != nil {
 		return nil, err

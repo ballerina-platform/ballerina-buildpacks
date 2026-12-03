@@ -161,18 +161,23 @@ func TestRuntimeCertificatesWithoutBindings(t *testing.T) {
 	}
 }
 
-func TestRuntimeCertificatesWritableTruststore(t *testing.T) {
+func TestRuntimeCertificatesLeavesWritableTruststoreAlone(t *testing.T) {
 	home := javaHome(t)
+	tmp := t.TempDir()
 	env := map[string]string{"JAVA_HOME": home, "SERVICE_BINDING_ROOT": bindingRoot(t, throwawayCA(t, "corp"))}
-	got, err := jre.RuntimeCertificates{Getenv: func(k string) string { return env[k] }, TempDir: t.TempDir(), Out: &bytes.Buffer{}}.Execute()
+	got, err := jre.RuntimeCertificates{Getenv: func(k string) string { return env[k] }, TempDir: tmp, Out: &bytes.Buffer{}}.Execute()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != nil {
-		t.Errorf("expected no environment changes, got %v", got)
+	copied := filepath.Join(tmp, "ballerina-truststore")
+	if want := "-Djavax.net.ssl.trustStore=" + copied; got["JAVA_TOOL_OPTIONS"] != want {
+		t.Errorf("JAVA_TOOL_OPTIONS = %q, want %q", got["JAVA_TOOL_OPTIONS"], want)
 	}
-	if n := truststoreSize(t, jre.TruststorePath(home)); n != 2 {
-		t.Errorf("truststore has %d certificates, want 2", n)
+	if n := truststoreSize(t, copied); n != 2 {
+		t.Errorf("copied truststore has %d certificates, want 2", n)
+	}
+	if n := truststoreSize(t, jre.TruststorePath(home)); n != 1 {
+		t.Errorf("image truststore has %d certificates, want 1", n)
 	}
 }
 
