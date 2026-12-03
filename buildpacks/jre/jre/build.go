@@ -51,9 +51,14 @@ func (b Build) Build(context libcnb.BuildContext, _ *libcnb.BuildResult) ([]libp
 	if err != nil {
 		return nil, fmt.Errorf("unable to create dependency resolver\n%w", err)
 	}
-	dep, err := dr.Resolve("jre", constraint(javaVersion))
+	jvmType, _ := cr.Resolve("BP_JVM_TYPE")
+	id, err := DependencyID(jvmType)
 	if err != nil {
-		return nil, fmt.Errorf("this buildpack has no JRE for Java %s on this architecture\n%w", javaVersion, err)
+		return nil, err
+	}
+	dep, err := dr.Resolve(id, constraint(javaVersion))
+	if err != nil {
+		return nil, fmt.Errorf("this buildpack has no %s for Java %s on this architecture\n%w", strings.ToUpper(id), javaVersion, err)
 	}
 
 	dc, err := libpak.NewDependencyCache(context.Buildpack.Info.ID, context.Buildpack.Info.Version, context.Buildpack.Path, context.Platform.Bindings, b.Logger)
@@ -101,6 +106,18 @@ func SelectJava(requested, override string) (version, warning string, err error)
 		return override, fmt.Sprintf("BP_JVM_VERSION=%s overrides Java %d, which this Ballerina distribution was released with", override, need), nil
 	}
 	return override, "", nil
+}
+
+// DependencyID returns the manifest dependency id for BP_JVM_TYPE: "jre" for JRE (the default)
+// and "jdk" for JDK, in any case.
+func DependencyID(jvmType string) (string, error) {
+	switch strings.ToUpper(strings.TrimSpace(jvmType)) {
+	case "", "JRE":
+		return "jre", nil
+	case "JDK":
+		return "jdk", nil
+	}
+	return "", fmt.Errorf("BP_JVM_TYPE=%s is not supported; use JRE or JDK", jvmType)
 }
 
 // constraint turns a bare feature release such as "21" into "21.*"; anything else is passed through.

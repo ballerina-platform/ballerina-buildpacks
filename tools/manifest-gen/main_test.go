@@ -68,11 +68,28 @@ func TestAdoptiumVersionsRejectsInconsistentData(t *testing.T) {
 }
 
 func TestJRESectionUsesOpenJDKVersionInPURL(t *testing.T) {
-	got := jreSection([]jre{{version: "11.0.33+100000001", purlVersion: "11.0.33.1+1", cpeVersion: "11.0.33.1", uri: "https://example/jre.tar.gz", sha256: "abc", arch: "arm64"}})
+	got := jreSection([]jre{{kind: jreImage, version: "11.0.33+100000001", purlVersion: "11.0.33.1+1", cpeVersion: "11.0.33.1", uri: "https://example/jre.tar.gz", sha256: "abc", arch: "arm64"}})
 	for _, want := range []string{
 		`version = "11.0.33+100000001"`,
 		`purls = ["pkg:generic/eclipse-temurin-jre@11.0.33.1+1?arch=arm64"]`,
 		`cpes = ["cpe:2.3:a:eclipse:temurin:11.0.33.1:*:*:*:*:*:*:*"]`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("section lacks %s:\n%s", want, got)
+		}
+	}
+}
+
+func TestJRESectionWritesJREsAndJDKs(t *testing.T) {
+	got := jreSection([]jre{
+		{kind: jreImage, version: "21.0.9+10", purlVersion: "21.0.9+10", cpeVersion: "21.0.9", uri: "https://example/jre.tar.gz", sha256: "abc", arch: "amd64"},
+		{kind: jdkImage, version: "21.0.9+10", purlVersion: "21.0.9+10", cpeVersion: "21.0.9", uri: "https://example/jdk.tar.gz", sha256: "def", arch: "arm64"},
+	})
+	for _, want := range []string{
+		"id = \"jre\"\n  name = \"Eclipse Temurin JRE\"",
+		`purls = ["pkg:generic/eclipse-temurin-jre@21.0.9+10?arch=amd64"]`,
+		"id = \"jdk\"\n  name = \"Eclipse Temurin JDK\"",
+		`purls = ["pkg:generic/eclipse-temurin-jdk@21.0.9+10?arch=arm64"]`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("section lacks %s:\n%s", want, got)

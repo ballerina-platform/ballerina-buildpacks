@@ -26,7 +26,7 @@ func (j JRE) Contribute(layer *libcnb.Layer) error {
 	return j.LayerContributor.Contribute(layer, func(layer *libcnb.Layer, artifact *os.File) error {
 		j.Logger.Bodyf("Expanding to %s", layer.Path)
 		if err := crush.Extract(artifact, layer.Path, 1); err != nil {
-			return fmt.Errorf("unable to expand JRE\n%w", err)
+			return fmt.Errorf("unable to expand %s\n%w", j.LayerContributor.Dependency.Name, err)
 		}
 
 		types := j.LayerContributor.ExpectedTypes

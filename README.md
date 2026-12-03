@@ -12,7 +12,7 @@ docker run -p 9090:9090 my-service
 
 | Path | What it is |
 |---|---|
-| `buildpacks/jre` | `ballerina/jre`: installs the Temurin JRE the distribution needs (build and launch layer) |
+| `buildpacks/jre` | `ballerina/jre`: installs the Temurin JRE (or JDK) the distribution needs (build and launch layer) |
 | `buildpacks/distribution` | `ballerina/distribution`: decides the Ballerina version and installs `bal` (build-only layer) |
 | `buildpacks/build` | `ballerina/build`: runs `bal build`, caches Central packages, makes the JAR the start command |
 | `buildpacks/ballerina` | `ballerina/ballerina`: the composite users reference |
@@ -66,6 +66,7 @@ JRE is older than the distribution needs.
 | `BP_BALLERINA_RUN_TESTS` | `false` | Run `bal test`, with the same `--sticky` and `--offline` flags, before `bal build`. A test failure fails the build. `bal build` itself never runs tests. On 2201.0.x, `bal test` has no `--sticky`, so set `BP_BALLERINA_STICKY=false` as well |
 | `BP_BALLERINA_INCLUDE_FILES` | | Colon-separated globs (relative to the package, `**` allowed) of files to keep in the working directory, e.g. `resources/**`. `Config.toml` is never kept |
 | `BP_JVM_VERSION` | from the distribution | Java release, e.g. `21`. Not lower than the distribution needs |
+| `BP_JVM_TYPE` | `JRE` | `JRE`, or `JDK` to install a full Temurin JDK for the build and the image |
 
 A service binding of type `ballerina-settings` with a `Settings.toml` key is used for the build,
 for example for a Central access token. It is removed afterwards and never cached or shipped.

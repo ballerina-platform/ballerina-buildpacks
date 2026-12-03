@@ -70,13 +70,15 @@ func run(ctx context.Context, root, minVersion string) error {
 	}
 
 	var jres []jre
-	for _, major := range sortedKeys(majors) {
-		for _, arch := range []string{"amd64", "arm64"} {
-			j, err := latestJRE(ctx, major, arch)
-			if err != nil {
-				return err
+	for _, kind := range []imageType{jreImage, jdkImage} {
+		for _, major := range sortedKeys(majors) {
+			for _, arch := range []string{"amd64", "arm64"} {
+				j, err := latestJava(ctx, kind, major, arch)
+				if err != nil {
+					return err
+				}
+				jres = append(jres, j)
 			}
-			jres = append(jres, j)
 		}
 	}
 
@@ -90,14 +92,14 @@ func run(ctx context.Context, root, minVersion string) error {
 	if err := rewrite(filepath.Join(root, "buildpacks/jre/buildpack.toml"), jreSection(jres)); err != nil {
 		return err
 	}
-	fmt.Printf("wrote %d distributions (%s to %s) and %d JREs (Java %s)\n",
+	fmt.Printf("wrote %d distributions (%s to %s) and %d JREs and JDKs (Java %s)\n",
 		len(dists), dists[len(dists)-1].Version, dists[0].Version, len(jres), strings.Join(sortedKeys(majors), ", "))
 	return nil
 }
 
-// checkJREs fails if, for any distribution, the JRE of its Java release on either architecture is
-// older than the JRE Central declares for it. The JRE buildpack installs the newest JRE of the
-// release, and that must never be below what the distribution was released with.
+// checkJREs fails if, for any distribution, the JRE or JDK of its Java release on either
+// architecture is older than the JRE Central declares for it. The JRE buildpack installs the newest
+// JRE or JDK of the release, and that must never be below what the distribution was released with.
 func checkJREs(dists []distribution, jres []jre) error {
 	var problems []string
 	for _, d := range dists {
@@ -105,24 +107,27 @@ func checkJREs(dists []distribution, jres []jre) error {
 		if err != nil {
 			return fmt.Errorf("distribution %s declares Java %q\n%w", d.Version, d.java, err)
 		}
-		for _, arch := range []string{"amd64", "arm64"} {
-			var found *jre
-			for i, j := range jres {
-				if m, err := java.Major(j.version); err == nil && m == major && j.arch == arch {
-					found = &jres[i]
+		for _, kind := range []imageType{jreImage, jdkImage} {
+			name := strings.ToUpper(string(kind))
+			for _, arch := range []string{"amd64", "arm64"} {
+				var found *jre
+				for i, j := range jres {
+					if m, err := java.Major(j.version); err == nil && m == major && j.kind == kind && j.arch == arch {
+						found = &jres[i]
+					}
 				}
-			}
-			if found == nil {
-				problems = append(problems, fmt.Sprintf("Ballerina %s needs Java %d, and there is no JRE for it on %s", d.Version, major, arch))
-				continue
-			}
-			c, err := java.Compare(found.version, d.java)
-			if err != nil {
-				return err
-			}
-			if c < 0 {
-				problems = append(problems, fmt.Sprintf("Ballerina %s declares JRE %s, and the newest Temurin JRE on %s is older: %s",
-					d.Version, d.java, arch, found.version))
+				if found == nil {
+					problems = append(problems, fmt.Sprintf("Ballerina %s needs Java %d, and there is no %s for it on %s", d.Version, major, name, arch))
+					continue
+				}
+				c, err := java.Compare(found.version, d.java)
+				if err != nil {
+					return err
+				}
+				if c < 0 {
+					problems = append(problems, fmt.Sprintf("Ballerina %s declares JRE %s, and the newest Temurin %s on %s is older: %s",
+						d.Version, d.java, name, arch, found.version))
+				}
 			}
 		}
 	}
@@ -166,19 +171,19 @@ func jreSection(jres []jre) string {
 	for _, j := range jres {
 		fmt.Fprintf(&b, `
 [[metadata.dependencies]]
-  id = "jre"
-  name = "Eclipse Temurin JRE"
+  id = %q
+  name = "Eclipse Temurin %s"
   version = %q
   uri = %q
   checksum = "sha256:%s"
   arch = %q
-  purls = ["pkg:generic/eclipse-temurin-jre@%s?arch=%s"]
+  purls = ["pkg:generic/eclipse-temurin-%s@%s?arch=%s"]
   cpes = ["cpe:2.3:a:eclipse:temurin:%s:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"
     uri = "https://openjdk.org/legal/gplv2+ce.html"
-`, j.version, j.uri, j.sha256, j.arch, j.purlVersion, j.arch, j.cpeVersion)
+`, j.kind, strings.ToUpper(string(j.kind)), j.version, j.uri, j.sha256, j.arch, j.kind, j.purlVersion, j.arch, j.cpeVersion)
 	}
 	return b.String()
 }
@@ -197,7 +202,17 @@ func rewrite(path, section string) error {
 	return os.WriteFile(path, []byte(out), 0o644)
 }
 
+// imageType is an Adoptium image type, and also the dependency id in the manifest.
+type imageType string
+
+const (
+	jreImage imageType = "jre"
+	jdkImage imageType = "jdk"
+)
+
+// jre is a Temurin JRE or JDK.
 type jre struct {
+	kind                                                imageType
 	version, purlVersion, cpeVersion, uri, sha256, arch string
 }
 
@@ -247,12 +262,12 @@ func (v adoptiumVersion) versions() (version, purl, cpe string, err error) {
 	return version, openjdk, feature, nil
 }
 
-// latestJRE asks Adoptium for the newest Temurin JRE of a feature release.
-func latestJRE(ctx context.Context, major, arch string) (jre, error) {
+// latestJava asks Adoptium for the newest Temurin JRE or JDK of a feature release.
+func latestJava(ctx context.Context, kind imageType, major, arch string) (jre, error) {
 	adoptiumArch := map[string]string{"amd64": "x64", "arm64": "aarch64"}[arch]
 	u := fmt.Sprintf("https://api.adoptium.net/v3/assets/latest/%s/hotspot?%s", url.PathEscape(major), url.Values{
 		"architecture": {adoptiumArch},
-		"image_type":   {"jre"},
+		"image_type":   {string(kind)},
 		"os":           {"linux"},
 		"vendor":       {"eclipse"},
 	}.Encode())
@@ -271,7 +286,7 @@ func latestJRE(ctx context.Context, major, arch string) (jre, error) {
 		return jre{}, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return jre{}, fmt.Errorf("Adoptium returned %s for Java %s %s", resp.Status, major, arch)
+		return jre{}, fmt.Errorf("Adoptium returned %s for the Java %s %s on %s", resp.Status, major, kind, arch)
 	}
 
 	var assets []struct {
@@ -287,7 +302,7 @@ func latestJRE(ctx context.Context, major, arch string) (jre, error) {
 		return jre{}, fmt.Errorf("unable to decode Adoptium response\n%w", err)
 	}
 	if len(assets) == 0 {
-		return jre{}, fmt.Errorf("Adoptium has no JRE for Java %s on linux/%s", major, arch)
+		return jre{}, fmt.Errorf("Adoptium has no %s for Java %s on linux/%s", kind, major, arch)
 	}
 	a := assets[0]
 	version, purl, cpe, err := a.Version.versions()
@@ -295,6 +310,7 @@ func latestJRE(ctx context.Context, major, arch string) (jre, error) {
 		return jre{}, err
 	}
 	return jre{
+		kind:        kind,
 		version:     version,
 		purlVersion: purl,
 		cpeVersion:  cpe,
