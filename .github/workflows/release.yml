@@ -1,0 +1,69 @@
+# Publishes the builder to GHCR: one image per architecture, built on a native runner, then a
+# multi-arch :noble index over both. A v* tag also publishes <version>-noble.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/ballerina-builder
+  PACK_VERSION: 0.40.10
+
+jobs:
+  builder:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            pack: linux
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            pack: linux-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install pack
+        run: |
+          curl -fsSL "https://github.com/buildpacks/pack/releases/download/v${PACK_VERSION}/pack-v${PACK_VERSION}-${{ matrix.pack }}.tgz" |
+            sudo tar -xz -C /usr/local/bin pack
+
+      - run: make test
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Publish builder
+        run: PUBLISH=true BUILDER_IMAGE="${IMAGE}:noble-${{ matrix.arch }}" scripts/package.sh ${{ matrix.arch }}
+
+  index:
+    needs: builder
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Create multi-arch tags
+        run: |
+          tags=(-t "${IMAGE}:noble")
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tags+=(-t "${IMAGE}:${GITHUB_REF_NAME#v}-noble")
+          fi
+          docker buildx imagetools create "${tags[@]}" "${IMAGE}:noble-amd64" "${IMAGE}:noble-arm64"
+          docker buildx imagetools inspect "${IMAGE}:noble"
