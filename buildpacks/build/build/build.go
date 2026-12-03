@@ -1,6 +1,7 @@
 package build
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -8,13 +9,17 @@ import (
 	"path/filepath"
 	"strings"
 
+	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/buildpacks/libcnb/v2"
 	"github.com/paketo-buildpacks/libpak/v2"
 	"github.com/paketo-buildpacks/libpak/v2/effect"
 	"github.com/paketo-buildpacks/libpak/v2/log"
 	"github.com/paketo-buildpacks/libpak/v2/sherpa"
 
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/java"
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/project"
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/sbom"
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/version"
 )
 
 const (
@@ -61,11 +66,13 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 	}
 
 	extra, _ := cr.Resolve("BP_BALLERINA_BUILD_ARGS")
-	args, err := Args(Options{
-		Sticky:    cr.ResolveBool("BP_BALLERINA_STICKY"),
-		Offline:   cr.ResolveBool("BP_BALLERINA_OFFLINE"),
-		ExtraArgs: extra,
-	})
+	opts := Options{
+		Sticky:        cr.ResolveBool("BP_BALLERINA_STICKY"),
+		Offline:       cr.ResolveBool("BP_BALLERINA_OFFLINE"),
+		ExtraArgs:     extra,
+		ExtensionArgs: os.Getenv(ExtraBuildArgsEnv),
+	}
+	args, err := Args(opts)
 	if err != nil {
 		return result, err
 	}
@@ -73,6 +80,24 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 	include, _ := cr.Resolve("BP_BALLERINA_INCLUDE_FILES")
 	if _, err := parsePatterns(include); err != nil {
 		return result, err
+	}
+
+	cloud, err := project.LoadCloud(dir)
+	if err != nil {
+		return result, err
+	}
+	var copies []CloudFile
+	if cloud != nil {
+		for _, n := range CloudNotes(cloud.Keys) {
+			if n.Warning {
+				b.Logger.Headerf("WARNING: %s", n.Message)
+			} else {
+				b.Logger.Header(n.Message)
+			}
+		}
+		if copies, err = ResolveCloudFiles(context.ApplicationPath, dir, cloud.CopyFiles); err != nil {
+			return result, err
+		}
 	}
 
 	cache, err := b.centralCache(context)
@@ -89,6 +114,12 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 		defer os.Remove(settings)
 	}
 
+	if required := os.Getenv(version.JavaVersionEnv); required != "" {
+		if err := b.checkJava(required); err != nil {
+			return result, err
+		}
+	}
+
 	if p.Cloud != "" {
 		// bal still runs code-to-cloud and generates its artifacts, then reports an error when it
 		// cannot find docker. The build continues, and the image comes from this buildpack.
@@ -96,15 +127,14 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 			"that is expected here, because this buildpack builds the image instead", p.Cloud)
 	}
 
-	b.Logger.Headerf("Running bal %s", strings.Join(args, " "))
-	if err := b.Executor.Execute(effect.Execution{
-		Command: "bal",
-		Args:    args,
-		Dir:     dir,
-		Env:     append(os.Environ(), BallerinaHomeEnv+"="+cache.Path),
-		Stdout:  b.Logger.BodyWriter(),
-		Stderr:  b.Logger.BodyWriter(),
-	}); err != nil {
+	if cr.ResolveBool("BP_BALLERINA_RUN_TESTS") {
+		if err := b.bal(TestArgs(opts), dir, cache.Path); err != nil {
+			return result, fmt.Errorf("bal test failed, so the image was not built. Tests run because "+
+				"BP_BALLERINA_RUN_TESTS is true; fix the failing tests, or set it to false to skip them\n%w", err)
+		}
+	}
+
+	if err := b.bal(args, dir, cache.Path); err != nil {
 		return result, fmt.Errorf("bal build failed\n%w", err)
 	}
 
@@ -126,6 +156,19 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 	result.Layers = append(result.Layers, app)
 	result.Processes = append(result.Processes, process)
 
+	tool := sbom.Tool{Name: context.Buildpack.Info.ID, Version: context.Buildpack.Info.Version}
+	if err := b.appSBOM(app, dir, tool); err != nil {
+		return result, err
+	}
+
+	if len(copies) > 0 {
+		files, err := b.cloudFiles(context, copies)
+		if err != nil {
+			return result, err
+		}
+		result.Layers = append(result.Layers, files)
+	}
+
 	result.Labels = append(result.Labels,
 		libcnb.Label{Key: "io.ballerina.package.org", Value: p.Org},
 		libcnb.Label{Key: "io.ballerina.package.name", Value: p.Name},
@@ -139,6 +182,73 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 	}
 
 	return result, nil
+}
+
+// bal runs bal in the package directory, with the Central cache layer as its home.
+func (b Build) bal(args []string, dir, home string) error {
+	b.Logger.Headerf("Running bal %s", strings.Join(args, " "))
+	return b.Executor.Execute(effect.Execution{
+		Command: "bal",
+		Args:    args,
+		Dir:     dir,
+		Env:     append(os.Environ(), BallerinaHomeEnv+"="+home),
+		Stdout:  b.Logger.BodyWriter(),
+		Stderr:  b.Logger.BodyWriter(),
+	})
+}
+
+// checkJava fails when the java on PATH is older than the release the distribution needs. The
+// ballerina/jre buildpack installs that release, but a JRE buildpack from another vendor picks its
+// release from BP_JVM_VERSION, whatever the distribution needs.
+func (b Build) checkJava(required string) error {
+	need, err := java.Major(required)
+	if err != nil {
+		return fmt.Errorf("%s=%s is not a Java release\n%w", version.JavaVersionEnv, required, err)
+	}
+	out := &bytes.Buffer{}
+	if err := b.Executor.Execute(effect.Execution{
+		Command: "java",
+		Args:    []string{"-version"},
+		Stdout:  out,
+		Stderr:  out,
+	}); err != nil {
+		return fmt.Errorf("unable to run java -version; this Ballerina distribution needs Java %d to build\n%w", need, err)
+	}
+	v, err := java.FromVersionOutput(out.String())
+	if err != nil {
+		return err
+	}
+	have, err := java.Major(v)
+	if err != nil {
+		return err
+	}
+	if have < need {
+		return fmt.Errorf("the JRE for this build is Java %s, and this Ballerina distribution needs Java %d. "+
+			"A JRE buildpack from another vendor installs the release BP_JVM_VERSION names, so set BP_JVM_VERSION=%d", v, need, need)
+	}
+	return nil
+}
+
+// appSBOM writes the app layer's CycloneDX SBOM: the package and the Ballerina packages it depends
+// on, from Dependencies.toml as bal build left it. Test-only packages aren't in the JAR, so they
+// are left out.
+func (b Build) appSBOM(app libcnb.Layer, dir string, tool sbom.Tool) error {
+	built, err := project.Load(dir)
+	if err != nil {
+		return err
+	}
+	application := sbom.BallerinaPackage(built.Org, built.Name, built.Version)
+	application.Type = cdx.ComponentTypeApplication
+
+	var packages []cdx.Component
+	for _, p := range built.Packages {
+		if p.TestOnly() || (p.Org == built.Org && p.Name == built.Name) {
+			continue
+		}
+		packages = append(packages, sbom.BallerinaPackage(p.Org, p.Name, p.Version))
+	}
+	b.Logger.Bodyf("Listing %d Ballerina package(s) in the application SBOM", len(packages))
+	return sbom.WriteLayer(app, sbom.ForApplication(application, packages, tool))
 }
 
 // replaceSource empties the application directory, then puts back the included files at their

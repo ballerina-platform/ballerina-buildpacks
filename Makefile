@@ -2,7 +2,7 @@ ARCH ?= $(shell docker info --format '{{.Architecture}}' | sed -e 's/x86_64/amd6
 BUILDER ?= ballerina-buildpacks/builder:noble-$(ARCH)
 SAMPLE ?= hello-service
 
-.PHONY: test manifest builder sample clean
+.PHONY: test manifest builder sample integration clean
 
 test:
 	go vet ./...
@@ -17,6 +17,10 @@ builder:
 
 sample: builder
 	pack build ballerina-sample-$(SAMPLE) --builder $(BUILDER) --path samples/$(SAMPLE) --trust-builder --pull-policy if-not-present
+
+# Builds the apps in samples/ and integration/apps/ with the local builder and checks the images.
+integration: builder
+	BUILDER=$(BUILDER) integration/run.sh
 
 clean:
 	rm -rf out

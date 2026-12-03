@@ -4,12 +4,16 @@ package central
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
+
+	"github.com/Masterminds/semver/v3"
 )
 
 const (
@@ -44,6 +48,53 @@ func (d Distribution) JavaVersion() (string, error) {
 		}
 	}
 	return "", fmt.Errorf("distribution %s declares no jdk-*-jre dependency", d.Version)
+}
+
+// Releases returns the Swan Lake (2201.x) releases in a list Distributions returned, newest first.
+// Central's list isn't in version order and also has 1.x releases and milestones such as
+// slbeta6 or 2201.0.0-rc1, which are left out. With a floor, older releases are left out too.
+func Releases(list []Distribution, floor *semver.Version) []Distribution {
+	type release struct {
+		d Distribution
+		v *semver.Version
+	}
+	var out []release
+	for _, d := range list {
+		v, err := semver.NewVersion(strings.TrimSpace(d.Version))
+		if err != nil || v.Prerelease() != "" || v.Major() != 2201 || (floor != nil && v.LessThan(floor)) {
+			continue
+		}
+		out = append(out, release{d, v})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].v.GreaterThan(out[j].v) })
+	ds := make([]Distribution, len(out))
+	for i, r := range out {
+		ds[i] = r.d
+	}
+	return ds
+}
+
+// Find returns the distribution with exactly this version from a list Distributions returned.
+func Find(list []Distribution, version string) (Distribution, bool) {
+	version = strings.TrimSpace(version)
+	for _, d := range list {
+		if strings.TrimSpace(d.Version) == version {
+			return d, true
+		}
+	}
+	return Distribution{}, false
+}
+
+// SHA256 returns the distribution's hash after checking that it is a hex-encoded SHA-256.
+func (d Distribution) SHA256() (string, error) {
+	h := strings.ToLower(strings.TrimSpace(d.Hash))
+	if len(h) != 64 {
+		return "", fmt.Errorf("Ballerina Central lists no SHA-256 for distribution %s", d.Version)
+	}
+	if _, err := hex.DecodeString(h); err != nil {
+		return "", fmt.Errorf("Ballerina Central lists an invalid SHA-256 for distribution %s: %q", d.Version, d.Hash)
+	}
+	return h, nil
 }
 
 // Client calls the update-tool API.
