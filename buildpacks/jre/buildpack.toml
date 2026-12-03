@@ -34,12 +34,12 @@ api = "0.10"
 [[metadata.dependencies]]
   id = "jre"
   name = "Eclipse Temurin JRE"
-  version = "11.0.33+10"
-  uri = "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.33%2B10/OpenJDK11U-jre_x64_linux_hotspot_11.0.33_10.tar.gz"
-  checksum = "sha256:038086c264806875f3610317acc3455ce8daaf73561349c514efd646bb24a6e9"
+  version = "11.0.33+100000001"
+  uri = "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.33.1%2B1/OpenJDK11U-jre_x64_linux_hotspot_11.0.33.1_1.tar.gz"
+  checksum = "sha256:e32167b352a56497b0ac401409321c00948e0a4131d9d1f92abf0f901e7bf62d"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jre@11.0.33+10?arch=amd64"]
-  cpes = ["cpe:2.3:a:eclipse:temurin:11.0.33:*:*:*:*:*:*:*"]
+  purls = ["pkg:generic/eclipse-temurin-jre@11.0.33.1+1?arch=amd64"]
+  cpes = ["cpe:2.3:a:eclipse:temurin:11.0.33.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"
@@ -48,12 +48,12 @@ api = "0.10"
 [[metadata.dependencies]]
   id = "jre"
   name = "Eclipse Temurin JRE"
-  version = "11.0.32+1"
-  uri = "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.32.1%2B1/OpenJDK11U-jre_aarch64_linux_hotspot_11.0.32.1_1.tar.gz"
-  checksum = "sha256:0125e0d4911b9d7b11c6268cdf365a263f4794fd923d482e1b1c01b07a68b8b5"
+  version = "11.0.33+100000001"
+  uri = "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.33.1%2B1/OpenJDK11U-jre_aarch64_linux_hotspot_11.0.33.1_1.tar.gz"
+  checksum = "sha256:f4e3f4c65854641062d33948ac4b6d9462ca24011a5a7fd118f14c8b016b60fd"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jre@11.0.32+1?arch=arm64"]
-  cpes = ["cpe:2.3:a:eclipse:temurin:11.0.32:*:*:*:*:*:*:*"]
+  purls = ["pkg:generic/eclipse-temurin-jre@11.0.33.1+1?arch=arm64"]
+  cpes = ["cpe:2.3:a:eclipse:temurin:11.0.33.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"
@@ -62,12 +62,12 @@ api = "0.10"
 [[metadata.dependencies]]
   id = "jre"
   name = "Eclipse Temurin JRE"
-  version = "17.0.21+9"
-  uri = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21%2B9/OpenJDK17U-jre_x64_linux_hotspot_17.0.21_9.tar.gz"
-  checksum = "sha256:9f41bf88c7900c7097444a1bdeb84146ae692bc08842490ab098063c74bf9a8a"
+  version = "17.0.21+100000002"
+  uri = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jre_x64_linux_hotspot_17.0.21.1_2.tar.gz"
+  checksum = "sha256:5a092a0bc21de4c3d855480edd7945be9cfe157b38cdb84dac280511893bb009"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jre@17.0.21+9?arch=amd64"]
-  cpes = ["cpe:2.3:a:eclipse:temurin:17.0.21:*:*:*:*:*:*:*"]
+  purls = ["pkg:generic/eclipse-temurin-jre@17.0.21.1+2?arch=amd64"]
+  cpes = ["cpe:2.3:a:eclipse:temurin:17.0.21.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"
@@ -76,12 +76,12 @@ api = "0.10"
 [[metadata.dependencies]]
   id = "jre"
   name = "Eclipse Temurin JRE"
-  version = "17.0.21+9"
-  uri = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21%2B9/OpenJDK17U-jre_aarch64_linux_hotspot_17.0.21_9.tar.gz"
-  checksum = "sha256:1114f09d6174f54270c3117410b5e4022b43ebc0b43b751af08b927c55ed7bb5"
+  version = "17.0.21+100000002"
+  uri = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jre_aarch64_linux_hotspot_17.0.21.1_2.tar.gz"
+  checksum = "sha256:ed968eb2cde06ba38c3d957956cab7faced9181aaeebed4904f89e2e6efa8d11"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jre@17.0.21+9?arch=arm64"]
-  cpes = ["cpe:2.3:a:eclipse:temurin:17.0.21:*:*:*:*:*:*:*"]
+  purls = ["pkg:generic/eclipse-temurin-jre@17.0.21.1+2?arch=arm64"]
+  cpes = ["cpe:2.3:a:eclipse:temurin:17.0.21.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"
@@ -90,12 +90,12 @@ api = "0.10"
 [[metadata.dependencies]]
   id = "jre"
   name = "Eclipse Temurin JRE"
-  version = "21.0.13+9"
-  uri = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jre_x64_linux_hotspot_21.0.13_9.tar.gz"
-  checksum = "sha256:a535a1df9c6284d9618872984e026ae0352d1f7e9e0605425c0e6114f47351dd"
+  version = "21.0.13+100000002"
+  uri = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz"
+  checksum = "sha256:18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jre@21.0.13+9?arch=amd64"]
-  cpes = ["cpe:2.3:a:eclipse:temurin:21.0.13:*:*:*:*:*:*:*"]
+  purls = ["pkg:generic/eclipse-temurin-jre@21.0.13.1+2?arch=amd64"]
+  cpes = ["cpe:2.3:a:eclipse:temurin:21.0.13.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"
@@ -104,12 +104,12 @@ api = "0.10"
 [[metadata.dependencies]]
   id = "jre"
   name = "Eclipse Temurin JRE"
-  version = "21.0.13+9"
-  uri = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jre_aarch64_linux_hotspot_21.0.13_9.tar.gz"
-  checksum = "sha256:b1734db7ade49c3f6acc6ae06233b8c2dd90e3e2f00f67000ae1c972aaa64d8c"
+  version = "21.0.13+100000002"
+  uri = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_aarch64_linux_hotspot_21.0.13.1_2.tar.gz"
+  checksum = "sha256:52bc58323d9266538a6361a3cf8365fc1186dd9510d7f33f623681c4aabb7e72"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jre@21.0.13+9?arch=arm64"]
-  cpes = ["cpe:2.3:a:eclipse:temurin:21.0.13:*:*:*:*:*:*:*"]
+  purls = ["pkg:generic/eclipse-temurin-jre@21.0.13.1+2?arch=arm64"]
+  cpes = ["cpe:2.3:a:eclipse:temurin:21.0.13.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"
@@ -118,12 +118,12 @@ api = "0.10"
 [[metadata.dependencies]]
   id = "jre"
   name = "Eclipse Temurin JRE"
-  version = "25.0.5+8"
-  uri = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_x64_linux_hotspot_25.0.5_8.tar.gz"
-  checksum = "sha256:6fac98f0c8202efc3135a9e9e42aa61963ec42d1c5cbb40caf231e7b14a24ef6"
+  version = "25.0.5+100000002"
+  uri = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz"
+  checksum = "sha256:2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf"
   arch = "amd64"
-  purls = ["pkg:generic/eclipse-temurin-jre@25.0.5+8?arch=amd64"]
-  cpes = ["cpe:2.3:a:eclipse:temurin:25.0.5:*:*:*:*:*:*:*"]
+  purls = ["pkg:generic/eclipse-temurin-jre@25.0.5.1+2?arch=amd64"]
+  cpes = ["cpe:2.3:a:eclipse:temurin:25.0.5.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"
@@ -132,12 +132,12 @@ api = "0.10"
 [[metadata.dependencies]]
   id = "jre"
   name = "Eclipse Temurin JRE"
-  version = "25.0.5+8"
-  uri = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_aarch64_linux_hotspot_25.0.5_8.tar.gz"
-  checksum = "sha256:963931723891302ebb2687178532c3d793d71e2577cd058061c7efb396140a86"
+  version = "25.0.5+100000002"
+  uri = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_aarch64_linux_hotspot_25.0.5.1_2.tar.gz"
+  checksum = "sha256:c6161dcfb365024fbfbcda265343d562d6f821c78dd8e7aeaeaf294893f6ff8b"
   arch = "arm64"
-  purls = ["pkg:generic/eclipse-temurin-jre@25.0.5+8?arch=arm64"]
-  cpes = ["cpe:2.3:a:eclipse:temurin:25.0.5:*:*:*:*:*:*:*"]
+  purls = ["pkg:generic/eclipse-temurin-jre@25.0.5.1+2?arch=arm64"]
+  cpes = ["cpe:2.3:a:eclipse:temurin:25.0.5.1:*:*:*:*:*:*:*"]
 
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"

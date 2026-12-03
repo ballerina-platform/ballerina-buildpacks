@@ -143,7 +143,7 @@ func jreSection(jres []jre) string {
   [[metadata.dependencies.licenses]]
     type = "GPL-2.0 WITH Classpath-exception-2.0"
     uri = "https://openjdk.org/legal/gplv2+ce.html"
-`, j.version, j.uri, j.sha256, j.arch, j.version, j.arch, j.cpeVersion)
+`, j.version, j.uri, j.sha256, j.arch, j.purlVersion, j.arch, j.cpeVersion)
 	}
 	return b.String()
 }
@@ -163,7 +163,53 @@ func rewrite(path, section string) error {
 }
 
 type jre struct {
-	version, cpeVersion, uri, sha256, arch string
+	version, purlVersion, cpeVersion, uri, sha256, arch string
+}
+
+// adoptiumVersion is the version object of an Adoptium asset. Some releases have a fourth
+// number (Patch), e.g. 11.0.33.1+1, which isn't valid semver.
+type adoptiumVersion struct {
+	Major          int    `json:"major"`
+	Minor          int    `json:"minor"`
+	Security       int    `json:"security"`
+	Patch          int    `json:"patch"`
+	Build          int    `json:"build"`
+	OpenJDKVersion string `json:"openjdk_version"`
+	Semver         string `json:"semver"`
+}
+
+// versions returns the manifest version, the PURL version and the CPE version of a release.
+//
+// The manifest version must parse as semver, because libpak's resolver parses every entry and
+// matches it against constraints such as "21.*". A four-number version such as 11.0.33.1+1 isn't
+// semver, so the manifest uses Adoptium's semver encoding, which moves the fourth number into the
+// build metadata as patch*100000000+build: 11.0.33.1+1 is 11.0.33+100000001. Adoptium's own semver
+// field can also carry a tag such as ".0.LTS"; that is left out. Build metadata never affects
+// constraint matching, so "11.*" still selects the entry.
+//
+// The PURL and CPE carry the OpenJDK version as Adoptium names the release (11.0.33.1+1), and the
+// CPE drops the build (11.0.33.1).
+func (v adoptiumVersion) versions() (version, purl, cpe string, err error) {
+	feature := fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Security)
+	if v.Patch > 0 {
+		feature = fmt.Sprintf("%s.%d", feature, v.Patch)
+	}
+	openjdk := fmt.Sprintf("%s+%d", feature, v.Build)
+	if v.OpenJDKVersion != "" && v.OpenJDKVersion != openjdk && !strings.HasPrefix(v.OpenJDKVersion, openjdk+"-") {
+		return "", "", "", fmt.Errorf("Adoptium version %q does not match its parts (%s)", v.OpenJDKVersion, openjdk)
+	}
+
+	version = fmt.Sprintf("%d.%d.%d+%d", v.Major, v.Minor, v.Security, v.Build)
+	if v.Patch > 0 {
+		version = fmt.Sprintf("%d.%d.%d+%d", v.Major, v.Minor, v.Security, v.Patch*100000000+v.Build)
+	}
+	if v.Semver != "" && v.Semver != version && !strings.HasPrefix(v.Semver, version+".") {
+		return "", "", "", fmt.Errorf("Adoptium semver %q does not match %s (expected %s)", v.Semver, openjdk, version)
+	}
+	if _, err := semver.StrictNewVersion(version); err != nil {
+		return "", "", "", fmt.Errorf("Adoptium version %s gives invalid semver %q\n%w", openjdk, version, err)
+	}
+	return version, openjdk, feature, nil
 }
 
 // latestJRE asks Adoptium for the newest Temurin JRE of a feature release.
@@ -200,13 +246,7 @@ func latestJRE(ctx context.Context, major, arch string) (jre, error) {
 				Checksum string `json:"checksum"`
 			} `json:"package"`
 		} `json:"binary"`
-		Version struct {
-			Major    int    `json:"major"`
-			Minor    int    `json:"minor"`
-			Security int    `json:"security"`
-			Build    int    `json:"build"`
-			Semver   string `json:"semver"`
-		} `json:"version"`
+		Version adoptiumVersion `json:"version"`
 	}
 	if err := json.Unmarshal(body, &assets); err != nil {
 		return jre{}, fmt.Errorf("unable to decode Adoptium response\n%w", err)
@@ -215,13 +255,17 @@ func latestJRE(ctx context.Context, major, arch string) (jre, error) {
 		return jre{}, fmt.Errorf("Adoptium has no JRE for Java %s on linux/%s", major, arch)
 	}
 	a := assets[0]
-	v := a.Version
+	version, purl, cpe, err := a.Version.versions()
+	if err != nil {
+		return jre{}, err
+	}
 	return jre{
-		version:    fmt.Sprintf("%d.%d.%d+%d", v.Major, v.Minor, v.Security, v.Build),
-		cpeVersion: fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Security),
-		uri:        a.Binary.Package.Link,
-		sha256:     a.Binary.Package.Checksum,
-		arch:       arch,
+		version:     version,
+		purlVersion: purl,
+		cpeVersion:  cpe,
+		uri:         a.Binary.Package.Link,
+		sha256:      a.Binary.Package.Checksum,
+		arch:        arch,
 	}, nil
 }
 

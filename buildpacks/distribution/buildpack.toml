@@ -40,6 +40,20 @@ api = "0.10"
 [[metadata.dependencies]]
   id = "ballerina"
   name = "Ballerina"
+  version = "2201.14.2"
+  uri = "https://dist.ballerina.io/downloads/2201.14.2/ballerina-2201.14.2.zip"
+  checksum = "sha256:ea861ad6bb46123ba97dff9dae0f219273f214ad8e096fc9257015002fdee19f"
+  # No arch: the zip runs on any architecture, and a PURL without ?arch= matches the build's.
+  purls = ["pkg:generic/ballerina@2201.14.2"]
+  cpes = ["cpe:2.3:a:ballerina:ballerina:2201.14.2:*:*:*:*:*:*:*"]
+
+  [[metadata.dependencies.licenses]]
+    type = "Apache-2.0"
+    uri = "https://github.com/ballerina-platform/ballerina-lang/blob/master/LICENSE"
+
+[[metadata.dependencies]]
+  id = "ballerina"
+  name = "Ballerina"
   version = "2201.14.1"
   uri = "https://dist.ballerina.io/downloads/2201.14.1/ballerina-2201.14.1.zip"
   checksum = "sha256:4c685ee92ffe84bdc4bb0c509e850436477b0895e2622813fd120519012177ba"
@@ -1296,6 +1310,10 @@ api = "0.10"
   [[metadata.dependencies.licenses]]
     type = "Apache-2.0"
     uri = "https://github.com/ballerina-platform/ballerina-lang/blob/master/LICENSE"
+
+[[metadata.ballerina-distributions]]
+  version = "2201.14.2"
+  java-version = "25.0.5+8"
 
 [[metadata.ballerina-distributions]]
   version = "2201.14.1"
