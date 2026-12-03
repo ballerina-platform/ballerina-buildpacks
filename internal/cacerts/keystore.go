@@ -15,7 +15,8 @@
  */
 
 // Adapted from github.com/paketo-buildpacks/libjvm v1.46.0, keystore.go. Changes: Write fails
-// instead of silently skipping a truststore it can't write, and Len is gone. See NOTICE.
+// instead of silently skipping a truststore it can't write, Len is gone, and PKCS12 entries
+// with the same subject get distinct names. See NOTICE.
 
 package cacerts
 
@@ -25,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/pavlo-v-chernykh/keystore-go/v4"
@@ -120,9 +122,17 @@ func NewPasswordLessPKCS12Keystore(location string) (*PasswordLessPKCS12Keystore
 	if err != nil {
 		return nil, err
 	}
+	// DecodeTrustStore drops the aliases, so each entry is named after its subject. Java keys
+	// entries by name, so a subject that is already taken gets the certificate's fingerprint too.
 	var entries []pkcs12.TrustStoreEntry
+	taken := map[string]bool{}
 	for _, c := range certs {
-		entries = append(entries, pkcs12.TrustStoreEntry{Cert: c, FriendlyName: c.Subject.String()})
+		name := c.Subject.String()
+		if taken[strings.ToLower(name)] {
+			name = fmt.Sprintf("%s (%s)", name, fingerprint(c.Raw))
+		}
+		taken[strings.ToLower(name)] = true
+		entries = append(entries, pkcs12.TrustStoreEntry{Cert: c, FriendlyName: name})
 	}
 	return &PasswordLessPKCS12Keystore{location: location, entries: entries}, nil
 }

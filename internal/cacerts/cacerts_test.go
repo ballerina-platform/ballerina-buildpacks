@@ -50,7 +50,7 @@ func TestFromPEM(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(certs) != 2 || certs[0].Alias != "corp.pem-0" || certs[1].Alias != "corp.pem-1" {
+	if len(certs) != 2 || !strings.HasPrefix(certs[0].Alias, "corp.pem-0-") || !strings.HasPrefix(certs[1].Alias, "corp.pem-1-") {
 		t.Errorf("got %+v", certs)
 	}
 }
@@ -82,7 +82,7 @@ func TestFromBindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(certs) != 2 || certs[0].Alias != "binding-corp-a.pem-0" || certs[1].Alias != "binding-corp-b.pem-0" {
+	if len(certs) != 2 || !strings.HasPrefix(certs[0].Alias, "binding-corp-a.pem-0-") || !strings.HasPrefix(certs[1].Alias, "binding-corp-b.pem-0-") {
 		t.Errorf("got %+v", certs)
 	}
 
@@ -164,11 +164,11 @@ func TestImportJKS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer in.Close()
-	got := keystore.New()
+	got := keystore.New(keystore.WithOrderedAliases())
 	if err := got.Load(in, []byte("changeit")); err != nil {
 		t.Fatal(err)
 	}
-	if aliases := strings.Join(got.Aliases(), ","); aliases != "corp-0,existing" {
+	if aliases := strings.Join(got.Aliases(), ","); aliases != certs[0].Alias+",existing" {
 		t.Errorf("aliases %s", aliases)
 	}
 }
@@ -200,6 +200,46 @@ func TestImportPKCS12(t *testing.T) {
 	}
 	if len(got) != 2 || got[1].Subject.CommonName != "corp" {
 		t.Errorf("got %d certificates", len(got))
+	}
+}
+
+// Names that run together, or differ only in case, still give different certificates different
+// aliases, so a JKS import doesn't replace one with the other.
+func TestAliasesDontCollide(t *testing.T) {
+	a, _ := cacerts.FromPEM("binding-a-b-ca.pem", newCA(t, "one"))
+	b, _ := cacerts.FromPEM("binding-a-b-ca.pem", newCA(t, "two"))
+	c, _ := cacerts.FromPEM("BINDING-A-B-CA.pem", newCA(t, "three"))
+	if a[0].Alias == b[0].Alias || strings.EqualFold(a[0].Alias, c[0].Alias) {
+		t.Errorf("aliases collide: %s, %s, %s", a[0].Alias, b[0].Alias, c[0].Alias)
+	}
+	again, _ := cacerts.FromPEM("binding-a-b-ca.pem", pem.EncodeToMemory(a[0].Block))
+	if again[0].Alias != a[0].Alias {
+		t.Errorf("alias changed for the same certificate: %s, %s", a[0].Alias, again[0].Alias)
+	}
+
+	path := filepath.Join(t.TempDir(), "cacerts")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := keystore.New().Store(f, []byte("changeit")); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	if err := cacerts.Import(path, append(append(a, b...), c...)); err != nil {
+		t.Fatal(err)
+	}
+	in, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	got := keystore.New()
+	if err := got.Load(in, []byte("changeit")); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(got.Aliases()); n != 3 {
+		t.Errorf("truststore has %d entries, want 3", n)
 	}
 }
 

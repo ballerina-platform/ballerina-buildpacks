@@ -26,7 +26,10 @@ import (
 // BindingType is the service binding type whose files are PEM-encoded CA certificates.
 const BindingType = "ca-certificates"
 
-// Certificate is a CA certificate with the truststore alias it gets.
+// Certificate is a CA certificate with the truststore alias it gets. The alias ends with the
+// start of the certificate's SHA-256 fingerprint, so different certificates never share an alias,
+// even when their sources' names run together (binding a-b, file ca.pem and binding a, file
+// b-ca.pem) or differ only in case, which a JKS truststore ignores.
 type Certificate struct {
 	Alias string
 	Block *pem.Block
@@ -49,7 +52,7 @@ func FromPEM(source string, data []byte) ([]Certificate, error) {
 		if _, err := x509.ParseCertificate(block.Bytes); err != nil {
 			return nil, fmt.Errorf("%s contains an invalid certificate\n%w", source, err)
 		}
-		out = append(out, Certificate{Alias: fmt.Sprintf("%s-%d", source, i), Block: block})
+		out = append(out, Certificate{Alias: fmt.Sprintf("%s-%d-%s", source, i, fingerprint(block.Bytes)), Block: block})
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("%s contains no PEM-encoded certificate", source)
@@ -128,6 +131,12 @@ func fromFile(path string) ([]Certificate, error) {
 		return nil, fmt.Errorf("unable to read %s\n%w", path, err)
 	}
 	return FromPEM(path, data)
+}
+
+// fingerprint returns the first 16 hex digits of a certificate's SHA-256 fingerprint.
+func fingerprint(der []byte) string {
+	s := sha256.Sum256(der)
+	return hex.EncodeToString(s[:8])
 }
 
 // Digest identifies a set of certificates, so a layer that imported them can tell when they
