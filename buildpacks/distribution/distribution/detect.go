@@ -96,6 +96,8 @@ func (d Detector) Detect(context libcnb.DetectContext) (libcnb.DetectResult, err
 		"version": res.Distribution.Version,
 		"source":  string(res.Source),
 		"pinned":  res.Pinned,
+		// The build passes it on to later buildpacks as version.JavaVersionEnv.
+		"java-version": res.Distribution.JavaMajor(),
 	}
 	if download != nil {
 		ballerina["location"] = download.Location

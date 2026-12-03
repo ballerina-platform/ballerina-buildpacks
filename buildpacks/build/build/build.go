@@ -1,6 +1,7 @@
 package build
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -14,7 +15,9 @@ import (
 	"github.com/paketo-buildpacks/libpak/v2/log"
 	"github.com/paketo-buildpacks/libpak/v2/sherpa"
 
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/java"
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/project"
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/version"
 )
 
 const (
@@ -90,6 +93,12 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 		defer os.Remove(settings)
 	}
 
+	if required := os.Getenv(version.JavaVersionEnv); required != "" {
+		if err := b.checkJava(required); err != nil {
+			return result, err
+		}
+	}
+
 	if p.Cloud != "" {
 		// bal still runs code-to-cloud and generates its artifacts, then reports an error when it
 		// cannot find docker. The build continues, and the image comes from this buildpack.
@@ -152,6 +161,38 @@ func (b Build) bal(args []string, dir, home string) error {
 		Stdout:  b.Logger.BodyWriter(),
 		Stderr:  b.Logger.BodyWriter(),
 	})
+}
+
+// checkJava fails when the java on PATH is older than the release the distribution needs. The
+// ballerina/jre buildpack installs that release, but a JRE buildpack from another vendor picks its
+// release from BP_JVM_VERSION, whatever the distribution needs.
+func (b Build) checkJava(required string) error {
+	need, err := java.Major(required)
+	if err != nil {
+		return fmt.Errorf("%s=%s is not a Java release\n%w", version.JavaVersionEnv, required, err)
+	}
+	out := &bytes.Buffer{}
+	if err := b.Executor.Execute(effect.Execution{
+		Command: "java",
+		Args:    []string{"-version"},
+		Stdout:  out,
+		Stderr:  out,
+	}); err != nil {
+		return fmt.Errorf("unable to run java -version; this Ballerina distribution needs Java %d to build\n%w", need, err)
+	}
+	v, err := java.FromVersionOutput(out.String())
+	if err != nil {
+		return err
+	}
+	have, err := java.Major(v)
+	if err != nil {
+		return err
+	}
+	if have < need {
+		return fmt.Errorf("the JRE for this build is Java %s, and this Ballerina distribution needs Java %d. "+
+			"A JRE buildpack from another vendor installs the release BP_JVM_VERSION names, so set BP_JVM_VERSION=%d", v, need, need)
+	}
+	return nil
 }
 
 // replaceSource empties the application directory, then puts back the included files at their

@@ -72,7 +72,8 @@ func (b Build) Build(context libcnb.BuildContext, _ *libcnb.BuildResult) ([]libp
 		return nil, fmt.Errorf("unable to create dependency cache\n%w", err)
 	}
 
-	return []libpak.Contributable{NewDistribution(dep, dc, b.Logger)}, nil
+	javaVersion, _ := entry.Metadata["java-version"].(string)
+	return []libpak.Contributable{NewDistribution(dep, dc, javaVersion, b.Logger)}, nil
 }
 
 // CentralDependency describes a distribution that Ballerina Central listed at detect, in the same
@@ -106,15 +107,27 @@ func CentralDependency(v, location, sha256 string) (libpak.BuildModuleDependency
 // the application image.
 type Distribution struct {
 	LayerContributor libpak.DependencyLayerContributor
+	JavaVersion      string
 	Logger           log.Logger
 }
 
-func NewDistribution(dependency libpak.BuildModuleDependency, cache libpak.DependencyCache, logger log.Logger) Distribution {
+func NewDistribution(dependency libpak.BuildModuleDependency, cache libpak.DependencyCache, javaVersion string, logger log.Logger) Distribution {
 	contributor := libpak.NewDependencyLayerContributor(dependency, cache, libcnb.LayerTypes{Build: true, Cache: true}, logger)
-	return Distribution{LayerContributor: contributor, Logger: logger}
+	return Distribution{LayerContributor: contributor, JavaVersion: javaVersion, Logger: logger}
 }
 
 func (d Distribution) Contribute(layer *libcnb.Layer) error {
+	if err := d.contribute(layer); err != nil {
+		return err
+	}
+	// Set on every build, including when the cached layer is reused.
+	if d.JavaVersion != "" {
+		layer.BuildEnvironment.Override(version.JavaVersionEnv, d.JavaVersion)
+	}
+	return nil
+}
+
+func (d Distribution) contribute(layer *libcnb.Layer) error {
 	return d.LayerContributor.Contribute(layer, func(layer *libcnb.Layer, artifact *os.File) error {
 		d.Logger.Bodyf("Expanding to %s", layer.Path)
 		if err := crush.Extract(artifact, layer.Path, 1); err != nil {

@@ -47,7 +47,12 @@ doesn't list it. The same source can then build with a different distribution la
 log warns that it isn't reproducible. It fails with `BP_BALLERINA_OFFLINE=true`.
 
 The Java release comes from the JRE Central declares for that distribution. `ballerina/jre` installs
-the newest Temurin JRE of that release, unless `BP_JVM_VERSION` says otherwise.
+the newest Temurin JRE of that release. `BP_JVM_VERSION` can choose a higher release (the build log
+warns), but not a lower one.
+
+A JRE buildpack from another vendor, placed before `ballerina/ballerina`, picks its release from
+`BP_JVM_VERSION` alone. `ballerina/build` checks `java -version` before `bal build`, and fails if the
+JRE is older than the distribution needs.
 
 ## Configuration
 
@@ -60,7 +65,7 @@ the newest Temurin JRE of that release, unless `BP_JVM_VERSION` says otherwise.
 | `BP_BALLERINA_OFFLINE` | `false` | Pass `--offline`, and don't download distributions this buildpack doesn't list |
 | `BP_BALLERINA_RUN_TESTS` | `false` | Run `bal test`, with the same `--sticky` and `--offline` flags, before `bal build`. A test failure fails the build. `bal build` itself never runs tests. On 2201.0.x, `bal test` has no `--sticky`, so set `BP_BALLERINA_STICKY=false` as well |
 | `BP_BALLERINA_INCLUDE_FILES` | | Colon-separated globs (relative to the package, `**` allowed) of files to keep in the working directory, e.g. `resources/**`. `Config.toml` is never kept |
-| `BP_JVM_VERSION` | from the distribution | Java release, e.g. `21` |
+| `BP_JVM_VERSION` | from the distribution | Java release, e.g. `21`. Not lower than the distribution needs |
 
 A service binding of type `ballerina-settings` with a `Settings.toml` key is used for the build,
 for example for a Central access token. It is removed afterwards and never cached or shipped.

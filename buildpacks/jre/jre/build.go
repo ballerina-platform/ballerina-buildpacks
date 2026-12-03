@@ -7,6 +7,8 @@ import (
 	"github.com/buildpacks/libcnb/v2"
 	"github.com/paketo-buildpacks/libpak/v2"
 	"github.com/paketo-buildpacks/libpak/v2/log"
+
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/java"
 )
 
 // Build installs the JRE that the plan asks for.
@@ -36,15 +38,13 @@ func (b Build) Build(context libcnb.BuildContext, _ *libcnb.BuildResult) ([]libp
 	cr.LogConfiguration(b.Logger)
 
 	requested, _ := entry.Metadata["version"].(string)
-	javaVersion := requested
-	if v, explicit := cr.Resolve("BP_JVM_VERSION"); explicit && strings.TrimSpace(v) != "" {
-		javaVersion = strings.TrimSpace(v)
-		if requested != "" && major(javaVersion) != major(requested) {
-			b.Logger.Headerf("WARNING: BP_JVM_VERSION=%s overrides Java %s, which this Ballerina distribution was released with", javaVersion, requested)
-		}
+	override, _ := cr.Resolve("BP_JVM_VERSION")
+	javaVersion, warning, err := SelectJava(requested, override)
+	if err != nil {
+		return nil, err
 	}
-	if javaVersion == "" {
-		return nil, fmt.Errorf("no Java version was requested; set BP_JVM_VERSION")
+	if warning != "" {
+		b.Logger.Headerf("WARNING: %s", warning)
 	}
 
 	dr, err := libpak.NewDependencyResolver(md, context.StackID) //nolint:staticcheck // stack ID is empty on API 0.10, which matches every entry
@@ -69,17 +69,46 @@ func (b Build) Build(context libcnb.BuildContext, _ *libcnb.BuildResult) ([]libp
 	return []libpak.Contributable{NewJRE(dep, dc, types, b.Logger)}, nil
 }
 
+// SelectJava decides which Java release to install from the release the plan requests (the one
+// the Ballerina distribution needs) and BP_JVM_VERSION. An override below the requested release
+// fails, because bal and the compiled application need at least that release. A higher one is
+// allowed with a warning.
+func SelectJava(requested, override string) (version, warning string, err error) {
+	requested, override = strings.TrimSpace(requested), strings.TrimSpace(override)
+	if override == "" {
+		if requested == "" {
+			return "", "", fmt.Errorf("no Java version was requested; set BP_JVM_VERSION")
+		}
+		return requested, "", nil
+	}
+	if requested == "" {
+		return override, "", nil
+	}
+
+	want, err := java.Major(override)
+	if err != nil {
+		return "", "", fmt.Errorf("BP_JVM_VERSION=%s is not a Java release such as 21\n%w", override, err)
+	}
+	need, err := java.Major(requested)
+	if err != nil {
+		return "", "", fmt.Errorf("the plan requests Java %q, which is not a Java release\n%w", requested, err)
+	}
+	switch {
+	case want < need:
+		return "", "", fmt.Errorf("BP_JVM_VERSION=%s is lower than Java %d, which this Ballerina distribution needs. "+
+			"Set BP_JVM_VERSION to %d or higher, or leave it unset", override, need, need)
+	case want > need:
+		return override, fmt.Sprintf("BP_JVM_VERSION=%s overrides Java %d, which this Ballerina distribution was released with", override, need), nil
+	}
+	return override, "", nil
+}
+
 // constraint turns a bare feature release such as "21" into "21.*"; anything else is passed through.
 func constraint(v string) string {
 	if !strings.ContainsAny(v, ".*<>=~^ ") {
 		return v + ".*"
 	}
 	return v
-}
-
-func major(v string) string {
-	m, _, _ := strings.Cut(v, ".")
-	return m
 }
 
 func isTrue(v interface{}) bool {

@@ -19,6 +19,10 @@ import (
 // tools/manifest-gen writes it.
 const MetadataKey = "ballerina-distributions"
 
+// JavaVersionEnv is the build environment variable the distribution layer sets for later
+// buildpacks: the Java feature release the distribution needs, e.g. 21.
+const JavaVersionEnv = "BALLERINA_JAVA_VERSION"
+
 // Latest is the BP_BALLERINA_VERSION value that asks for the newest distribution in the manifest.
 const Latest = "latest"
 
