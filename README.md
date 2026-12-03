@@ -130,6 +130,11 @@ listing the dependency's version, PURL, CPE, license and SHA-256. The JRE is in 
 `pack sbom download <image>` returns its SBOM. The distribution is only used to build, so its SBOM
 is in the build SBOM, which `pack build --sbom-output-dir <dir>` writes.
 
+The app layer's CycloneDX SBOM lists the Ballerina packages in the JAR, from `Dependencies.toml` as
+`bal build` leaves it: org, name and version of each package, apart from test-only ones. There is no
+registered PURL type for Ballerina, so the PURLs are generic, with the org as the namespace:
+`pkg:generic/ballerina/http@2.14.1`.
+
 ## Develop
 
 Needs Go (the toolchain in `go.mod` downloads automatically), Docker and `pack`.

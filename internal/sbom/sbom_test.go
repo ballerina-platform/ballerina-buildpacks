@@ -107,7 +107,7 @@ func TestWriteLayer(t *testing.T) {
 
 // The lifecycle rejects SBOM files in formats a buildpack doesn't declare.
 func TestBuildpacksDeclareCycloneDX(t *testing.T) {
-	for _, bp := range []string{"jre", "distribution"} {
+	for _, bp := range []string{"jre", "distribution", "build"} {
 		var desc struct {
 			Buildpack struct {
 				SBOMFormats []string `toml:"sbom-formats"`
@@ -119,5 +119,30 @@ func TestBuildpacksDeclareCycloneDX(t *testing.T) {
 		if !slices.Contains(desc.Buildpack.SBOMFormats, sbom.MediaType) {
 			t.Errorf("%s declares %q", bp, desc.Buildpack.SBOMFormats)
 		}
+	}
+}
+
+func TestBallerinaPackage(t *testing.T) {
+	c := sbom.BallerinaPackage("ballerina", "http", "2.14.1")
+	if c.PackageURL != "pkg:generic/ballerina/http@2.14.1" || c.Group != "ballerina" || c.Name != "http" ||
+		c.Version != "2.14.1" || c.Type != cdx.ComponentTypeLibrary {
+		t.Errorf("component %+v", c)
+	}
+}
+
+func TestForApplication(t *testing.T) {
+	app := sbom.BallerinaPackage("acme", "greeter", "0.1.0")
+	app.Type = cdx.ComponentTypeApplication
+	path := filepath.Join(t.TempDir(), "app.sbom.cdx.json")
+	bom := sbom.ForApplication(app, []cdx.Component{sbom.BallerinaPackage("ballerina", "http", "2.14.1")}, sbom.Tool{Name: "ballerina/build"})
+	if err := sbom.Write(path, bom); err != nil {
+		t.Fatal(err)
+	}
+	got := read(t, path)
+	if got.Metadata.Component.PackageURL != "pkg:generic/acme/greeter@0.1.0" || got.Metadata.Component.Type != cdx.ComponentTypeApplication {
+		t.Errorf("metadata component %+v", got.Metadata.Component)
+	}
+	if len(*got.Components) != 1 || (*got.Components)[0].PackageURL != "pkg:generic/ballerina/http@2.14.1" {
+		t.Errorf("components %+v", got.Components)
 	}
 }

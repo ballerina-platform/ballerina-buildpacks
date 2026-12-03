@@ -84,6 +84,32 @@ func ForDependency(dep libpak.BuildModuleDependency, tool Tool) *cdx.BOM {
 	return bom
 }
 
+// BallerinaPackage describes a Ballerina package. There is no registered PURL type for Ballerina,
+// so the PURL is generic with the org as its namespace: pkg:generic/ballerina/http@2.14.1.
+func BallerinaPackage(org, name, version string) cdx.Component {
+	purl := fmt.Sprintf("pkg:generic/%s/%s@%s", org, name, version)
+	return cdx.Component{
+		BOMRef:     purl,
+		Type:       cdx.ComponentTypeLibrary,
+		Group:      org,
+		Name:       name,
+		Version:    version,
+		PackageURL: purl,
+	}
+}
+
+// ForApplication returns a BOM whose subject is the application and whose components are the
+// packages it contains.
+func ForApplication(app cdx.Component, components []cdx.Component, tool Tool) *cdx.BOM {
+	bom := NewBOM(tool)
+	if bom.Metadata == nil {
+		bom.Metadata = &cdx.Metadata{}
+	}
+	bom.Metadata.Component = &app
+	bom.Components = &components
+	return bom
+}
+
 // Write writes the BOM as CycloneDX 1.5 JSON.
 func Write(path string, bom *cdx.BOM) error {
 	buf := &bytes.Buffer{}

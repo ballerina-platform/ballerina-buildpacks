@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	cdx "github.com/CycloneDX/cyclonedx-go"
 	"github.com/buildpacks/libcnb/v2"
 	"github.com/paketo-buildpacks/libpak/v2"
 	"github.com/paketo-buildpacks/libpak/v2/effect"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/java"
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/project"
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/sbom"
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/version"
 )
 
@@ -136,6 +138,11 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 	result.Layers = append(result.Layers, app)
 	result.Processes = append(result.Processes, process)
 
+	tool := sbom.Tool{Name: context.Buildpack.Info.ID, Version: context.Buildpack.Info.Version}
+	if err := b.appSBOM(app, dir, tool); err != nil {
+		return result, err
+	}
+
 	result.Labels = append(result.Labels,
 		libcnb.Label{Key: "io.ballerina.package.org", Value: p.Org},
 		libcnb.Label{Key: "io.ballerina.package.name", Value: p.Name},
@@ -194,6 +201,28 @@ func (b Build) checkJava(required string) error {
 			"A JRE buildpack from another vendor installs the release BP_JVM_VERSION names, so set BP_JVM_VERSION=%d", v, need, need)
 	}
 	return nil
+}
+
+// appSBOM writes the app layer's CycloneDX SBOM: the package and the Ballerina packages it depends
+// on, from Dependencies.toml as bal build left it. Test-only packages aren't in the JAR, so they
+// are left out.
+func (b Build) appSBOM(app libcnb.Layer, dir string, tool sbom.Tool) error {
+	built, err := project.Load(dir)
+	if err != nil {
+		return err
+	}
+	application := sbom.BallerinaPackage(built.Org, built.Name, built.Version)
+	application.Type = cdx.ComponentTypeApplication
+
+	var packages []cdx.Component
+	for _, p := range built.Packages {
+		if p.TestOnly() || (p.Org == built.Org && p.Name == built.Name) {
+			continue
+		}
+		packages = append(packages, sbom.BallerinaPackage(p.Org, p.Name, p.Version))
+	}
+	b.Logger.Bodyf("Listing %d Ballerina package(s) in the application SBOM", len(packages))
+	return sbom.WriteLayer(app, sbom.ForApplication(application, packages, tool))
 }
 
 // replaceSource empties the application directory, then puts back the included files at their
