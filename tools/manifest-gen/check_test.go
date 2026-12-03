@@ -50,3 +50,16 @@ func TestCheckJREsWantsAJDKToo(t *testing.T) {
 		t.Errorf("expected a missing JDK, got %v", err)
 	}
 }
+
+// Central can declare a four-part JRE, which the manifest holds in Adoptium's semver form.
+func TestCheckJREsFourPartVersion(t *testing.T) {
+	var jres []jre
+	for _, kind := range []imageType{jreImage, jdkImage} {
+		for _, arch := range []string{"amd64", "arm64"} {
+			jres = append(jres, jre{kind: kind, version: "11.0.33+100000001", arch: arch})
+		}
+	}
+	if err := checkJREs([]distribution{dist("2201.3.5", "11.0.33.1+1")}, jres); err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+}

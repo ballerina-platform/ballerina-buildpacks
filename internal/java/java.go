@@ -29,6 +29,10 @@ func Major(v string) (int, error) {
 // 21.0.5+11 or 11.0.33.1+1, and returns -1, 0 or 1. Missing parts count as 0. A build number
 // that isn't a plain number, such as Adoptium's "100000002.0.LTS", is compared by its leading
 // number.
+//
+// Adoptium's semver form, which the JRE manifest uses, moves the patch into the build as
+// patch*100000000+build, so 11.0.33+100000001 is read as 11.0.33.1+1 and the two forms compare
+// equal.
 func Compare(a, b string) (int, error) {
 	pa, err := parts(a)
 	if err != nil {
@@ -48,6 +52,9 @@ func Compare(a, b string) (int, error) {
 	}
 	return 0, nil
 }
+
+// patchInBuild is the factor Adoptium's semver form multiplies the patch by in the build number.
+const patchInBuild = 100000000
 
 // parts returns major, minor, security, patch and build.
 func parts(v string) ([5]int, error) {
@@ -71,6 +78,9 @@ func parts(v string) ([5]int, error) {
 			return out, fmt.Errorf("%q has an invalid build number", v)
 		}
 		out[4] = x
+	}
+	if out[3] == 0 && out[4] >= patchInBuild {
+		out[3], out[4] = out[4]/patchInBuild, out[4]%patchInBuild
 	}
 	return out, nil
 }
