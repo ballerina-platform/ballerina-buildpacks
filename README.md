@@ -71,6 +71,28 @@ JRE is older than the distribution needs.
 A service binding of type `ballerina-settings` with a `Settings.toml` key is used for the build,
 for example for a Central access token. It is removed afterwards and never cached or shipped.
 
+### CA certificates
+
+To trust extra CAs, such as a TLS-intercepting proxy's, provide a service binding of type
+`ca-certificates` (the same type and layout Paketo uses). Every file in it, apart from `type` and
+`provider`, holds one or more PEM-encoded certificates.
+
+```
+bindings/corp-ca/type      ca-certificates
+bindings/corp-ca/corp.pem  -----BEGIN CERTIFICATE----- ...
+```
+
+- At build time, `ballerina/jre` adds the certificates from these bindings, from the file
+  `SSL_CERT_FILE` names and from the OpenSSL-hashed files in the `SSL_CERT_DIR` directories to the
+  JRE's truststore, so `bal` trusts them. The JRE layer is rebuilt when they change.
+  `pack build ... --volume "$PWD/bindings:/platform/bindings"` provides bindings to a build.
+- When the container starts, a helper in the image adds the certificates from `ca-certificates`
+  bindings under `$SERVICE_BINDING_ROOT` to a copy of the truststore and points the JVM at it
+  through `JAVA_TOOL_OPTIONS`.
+
+The buildpacks' own downloads (the JRE and the distribution) don't use the bindings. Behind a
+TLS-intercepting proxy, set `SSL_CERT_FILE` for those too.
+
 ## Extending
 
 A platform can add its own buildpacks around these ones, for example in a builder whose order is

@@ -1,0 +1,15 @@
+keystore.go and parts of certificates.go in this directory are adapted from
+github.com/paketo-buildpacks/libjvm v1.46.0 (keystore.go and
+certificate_loader.go), which carries this notice:
+
+  Copyright (c) 2020-Present CloudFoundry.org Foundation, Inc. All Rights Reserved.
+
+  This project is licensed to you under the Apache License, Version 2.0 (the "License").
+  You may not use this project except in compliance with the License.
+
+  This project may include a number of subcomponents with separate copyright notices
+  and license terms. Your use of these subcomponents is subject to the terms and
+  conditions of the subcomponent's license, as noted in the LICENSE file.
+
+libjvm is not imported directly because it depends on libcnb v1 and libpak v1,
+while these buildpacks use v2 of both.

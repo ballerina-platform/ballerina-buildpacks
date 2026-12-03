@@ -25,6 +25,11 @@ for bp in jre distribution build; do
   cp "${root}/buildpacks/${bp}/buildpack.toml" "${out}/${bp}/"
 done
 
+# The jre buildpack's exec.d programs, which run in the application container.
+echo "> Compiling the jre helper for linux/${arch}"
+(cd "${root}" && CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" \
+  go build -trimpath -ldflags="-s -w" -o "${out}/jre/bin/helper" ./buildpacks/jre/cmd/helper)
+
 mkdir -p "${out}/ballerina"
 cp "${root}/buildpacks/ballerina/buildpack.toml" "${out}/ballerina/"
 sed "s/\"ARCH\"/\"${arch}\"/" "${root}/builders/noble/builder.toml" > "${out}/builder.toml"

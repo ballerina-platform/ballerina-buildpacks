@@ -21,7 +21,7 @@ api = "0.10"
   arch = "arm64"
 
 [metadata]
-  include-files = ["buildpack.toml", "bin/main", "bin/build", "bin/detect"]
+  include-files = ["buildpack.toml", "bin/main", "bin/build", "bin/detect", "bin/helper"]
 
   [[metadata.configurations]]
     build = true

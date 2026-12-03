@@ -8,6 +8,9 @@ require (
 	github.com/buildpacks/libcnb/v2 v2.1.0
 	github.com/mattn/go-shellwords v1.0.16
 	github.com/paketo-buildpacks/libpak/v2 v2.2.0
+	github.com/pavlo-v-chernykh/keystore-go/v4 v4.5.0
+	golang.org/x/sys v0.47.0
+	software.sslmate.com/src/go-pkcs12 v0.7.3
 )
 
 require (
@@ -22,5 +25,5 @@ require (
 	github.com/mitchellh/hashstructure/v2 v2.0.2 // indirect
 	github.com/onsi/gomega v1.39.1 // indirect
 	github.com/xi2/xz v0.0.0-20171230120015-48954b6210f8 // indirect
-	golang.org/x/sys v0.42.0 // indirect
+	golang.org/x/crypto v0.55.0 // indirect
 )

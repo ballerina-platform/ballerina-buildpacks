@@ -2,12 +2,14 @@ package jre
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/buildpacks/libcnb/v2"
 	"github.com/paketo-buildpacks/libpak/v2"
 	"github.com/paketo-buildpacks/libpak/v2/log"
 
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/cacerts"
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/java"
 )
 
@@ -66,12 +68,36 @@ func (b Build) Build(context libcnb.BuildContext, _ *libcnb.BuildResult) ([]libp
 		return nil, fmt.Errorf("unable to create dependency cache\n%w", err)
 	}
 
+	certs, err := buildCertificates(context.Platform.Bindings, os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+
 	types := libcnb.LayerTypes{
 		Build:  isTrue(entry.Metadata["build"]),
 		Cache:  isTrue(entry.Metadata["build"]),
 		Launch: isTrue(entry.Metadata["launch"]),
 	}
-	return []libpak.Contributable{NewJRE(dep, dc, types, b.Logger)}, nil
+	contributables := []libpak.Contributable{NewJRE(dep, dc, types, certs, b.Logger)}
+	if types.Launch {
+		// Loads ca-certificates bindings into the truststore when the container starts.
+		contributables = append(contributables, NewHelper(context.Buildpack.Path, b.Logger))
+	}
+	return contributables, nil
+}
+
+// buildCertificates collects the CA certificates to import at build time: ca-certificates
+// bindings, SSL_CERT_FILE and SSL_CERT_DIR.
+func buildCertificates(bindings libcnb.Bindings, getenv func(string) string) ([]cacerts.Certificate, error) {
+	fromBindings, err := cacerts.FromBindings(bindings)
+	if err != nil {
+		return nil, err
+	}
+	fromEnv, err := cacerts.FromEnvironment(getenv)
+	if err != nil {
+		return nil, err
+	}
+	return append(fromBindings, fromEnv...), nil
 }
 
 // SelectJava decides which Java release to install from the release the plan requests (the one
