@@ -64,8 +64,8 @@ func run(ctx context.Context, root, minVersion string) error {
 		if err != nil {
 			return err
 		}
-		if len(d.Hash) != 64 {
-			return fmt.Errorf("distribution %s has no SHA-256 in Central's list", d.Version)
+		if d.Hash, err = d.SHA256(); err != nil {
+			return err
 		}
 		dists = append(dists, distribution{d, java})
 		major, _, _ := strings.Cut(java, ".")

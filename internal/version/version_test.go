@@ -1,6 +1,7 @@
 package version_test
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -127,5 +128,49 @@ func TestFromMetadata(t *testing.T) {
 	}
 	if _, err := version.FromMetadata(map[string]interface{}{}); err == nil {
 		t.Error("expected an error for missing table")
+	}
+}
+
+func TestNotAvailableErrorIsExactOnlyForVersions(t *testing.T) {
+	for _, tc := range []struct {
+		override string
+		project  project.Project
+		exact    bool
+	}{
+		{"", project.Project{Distribution: "2201.13.3"}, true},
+		{"", project.Project{DependenciesDistribution: "2201.13.3"}, true},
+		{"2201.13.3", project.Project{}, true},
+		{"2201.15.*", project.Project{}, false},
+		{"2201.15", project.Project{}, false},
+		{">= 2201.15.0", project.Project{}, false},
+	} {
+		_, err := version.Resolve(tc.override, tc.project, available)
+		var missing *version.NotAvailableError
+		if !errors.As(err, &missing) {
+			t.Errorf("%q %+v: expected NotAvailableError, got %v", tc.override, tc.project, err)
+			continue
+		}
+		if missing.Exact != tc.exact {
+			t.Errorf("%q %+v: Exact = %v", tc.override, tc.project, missing.Exact)
+		}
+	}
+}
+
+func TestJavaReleases(t *testing.T) {
+	got := version.JavaReleases(available)
+	if strings.Join(got, ",") != "17,21,25" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestNotAvailableErrorCarriesMismatch(t *testing.T) {
+	_, err := version.Resolve("", project.Project{Distribution: "2201.13.0", DependenciesDistribution: "2201.99.0"}, available)
+	var missing *version.NotAvailableError
+	if !errors.As(err, &missing) {
+		t.Fatalf("expected NotAvailableError, got %v", err)
+	}
+	want := &version.Mismatch{Dependencies: "2201.99.0", Ballerina: "2201.13.0"}
+	if !reflect.DeepEqual(missing.Mismatch, want) {
+		t.Errorf("got %+v, want %+v", missing.Mismatch, want)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -119,7 +120,8 @@ func Resolve(override string, p project.Project, available []Distribution) (Reso
 				return Resolution{Distribution: d, Source: SourceEnv, Pinned: true}, nil
 			}
 		}
-		return Resolution{}, notAvailable(override, SourceEnv, sorted)
+		_, exactErr := semver.StrictNewVersion(override)
+		return Resolution{}, notAvailable(override, SourceEnv, exactErr == nil, sorted)
 	}
 
 	for _, pin := range []struct {
@@ -141,7 +143,9 @@ func Resolve(override string, p project.Project, available []Distribution) (Reso
 				return Resolution{Distribution: d, Source: pin.source, Pinned: true, Mismatch: mismatch(p)}, nil
 			}
 		}
-		return Resolution{}, notAvailable(pin.value, pin.source, sorted)
+		err = notAvailable(pin.value, pin.source, true, sorted)
+		err.(*NotAvailableError).Mismatch = mismatch(p)
+		return Resolution{}, err
 	}
 
 	return Resolution{Distribution: sorted[0], Source: SourceLatest, Pinned: false}, nil
@@ -180,8 +184,53 @@ func sortDescending(available []Distribution) ([]Distribution, error) {
 	return sorted, nil
 }
 
-func notAvailable(want string, source Source, sorted []Distribution) error {
-	return fmt.Errorf("%s asks for Ballerina %s, which this buildpack version does not include "+
+// NotAvailableError says that the version asked for isn't in the manifest.
+type NotAvailableError struct {
+	// Want is the version or constraint asked for, and Source where it came from.
+	Want   string
+	Source Source
+
+	// Exact is true when Want names a single version (2201.13.3) rather than a constraint
+	// (2201.13.*). Only an exact version can be looked up elsewhere.
+	Exact bool
+
+	// Oldest and Newest give the range the manifest has.
+	Oldest, Newest string
+
+	// Mismatch is set as in Resolution, so a version found elsewhere can still be reported.
+	Mismatch *Mismatch
+}
+
+func (e *NotAvailableError) Error() string {
+	return fmt.Sprintf("%s asks for Ballerina %s, which this buildpack version does not include "+
 		"(it has %s to %s). Use a newer buildpack, or set BP_BALLERINA_VERSION to an available version",
-		source, want, sorted[len(sorted)-1].Version, sorted[0].Version)
+		e.Source, e.Want, e.Oldest, e.Newest)
+}
+
+func notAvailable(want string, source Source, exact bool, sorted []Distribution) error {
+	return &NotAvailableError{Want: want, Source: source, Exact: exact,
+		Oldest: sorted[len(sorted)-1].Version, Newest: sorted[0].Version}
+}
+
+// JavaReleases returns the Java feature releases the distributions need, in ascending order.
+// tools/manifest-gen adds a JRE to the jre buildpack for exactly these releases, so they are also
+// the releases that buildpack can install.
+func JavaReleases(available []Distribution) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, d := range available {
+		if m := d.JavaMajor(); m != "" && !seen[m] {
+			seen[m] = true
+			out = append(out, m)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, errA := strconv.Atoi(out[i])
+		b, errB := strconv.Atoi(out[j])
+		if errA != nil || errB != nil {
+			return out[i] < out[j]
+		}
+		return a < b
+	})
+	return out
 }

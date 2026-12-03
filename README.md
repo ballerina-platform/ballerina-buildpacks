@@ -34,6 +34,12 @@ docker run -p 9090:9090 my-service
 When `Dependencies.toml` and `Ballerina.toml` name different versions, the `Dependencies.toml` one
 is used and the build log names both.
 
+An exact version from 1 to 3 that this buildpack doesn't list, such as one released after it, is
+downloaded from the location Ballerina Central gives for it and checked against Central's SHA-256.
+The Java release it needs must be one this buildpack's JRE has. With `BP_BALLERINA_OFFLINE=true`,
+Central isn't asked and the build fails instead. A constraint such as `2201.13.*` only matches
+versions this buildpack lists.
+
 The Java release comes from the JRE Central declares for that distribution. `ballerina/jre` installs
 the newest Temurin JRE of that release, unless `BP_JVM_VERSION` says otherwise.
 
@@ -45,7 +51,7 @@ the newest Temurin JRE of that release, unless `BP_JVM_VERSION` says otherwise.
 | `BP_BALLERINA_PROJECT_PATH` | | Package directory, relative to the app root |
 | `BP_BALLERINA_BUILD_ARGS` | | Extra `bal build` arguments. Split like a shell would, never run through one. `--cloud`, `--output`/`-o` and `--graalvm` are rejected |
 | `BP_BALLERINA_STICKY` | `true` | Pass `--sticky` |
-| `BP_BALLERINA_OFFLINE` | `false` | Pass `--offline` |
+| `BP_BALLERINA_OFFLINE` | `false` | Pass `--offline`, and don't download distributions this buildpack doesn't list |
 | `BP_BALLERINA_INCLUDE_FILES` | | Colon-separated globs (relative to the package, `**` allowed) of files to keep in the working directory, e.g. `resources/**`. `Config.toml` is never kept |
 | `BP_JVM_VERSION` | from the distribution | Java release, e.g. `21` |
 

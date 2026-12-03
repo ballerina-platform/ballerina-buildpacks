@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/central"
@@ -44,5 +45,28 @@ func TestDistributionsSendsUpdaterUserAgent(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Version != "2201.13.7" || got[0].Hash != "abc" {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestFind(t *testing.T) {
+	list := []central.Distribution{{Version: "2201.13.7"}, {Version: "2201.14.2"}, {Version: "slbeta6"}}
+	if d, ok := central.Find(list, "2201.14.2"); !ok || d.Version != "2201.14.2" {
+		t.Errorf("Find = %+v, %v", d, ok)
+	}
+	if _, ok := central.Find(list, "2201.14"); ok {
+		t.Error("Find matched a partial version")
+	}
+}
+
+func TestSHA256(t *testing.T) {
+	h := "EA861AD6BB46123BA97DFF9DAE0F219273F214AD8E096FC9257015002FDEE19F"
+	got, err := central.Distribution{Hash: h}.SHA256()
+	if err != nil || got != strings.ToLower(h) {
+		t.Errorf("SHA256 = %q, %v", got, err)
+	}
+	for _, bad := range []string{"", "abc", strings.Repeat("z", 64)} {
+		if _, err := (central.Distribution{Version: "x", Hash: bad}).SHA256(); err == nil {
+			t.Errorf("%q: expected an error", bad)
+		}
 	}
 }

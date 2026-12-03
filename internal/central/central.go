@@ -4,6 +4,7 @@ package central
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -44,6 +45,29 @@ func (d Distribution) JavaVersion() (string, error) {
 		}
 	}
 	return "", fmt.Errorf("distribution %s declares no jdk-*-jre dependency", d.Version)
+}
+
+// Find returns the distribution with exactly this version from a list Distributions returned.
+func Find(list []Distribution, version string) (Distribution, bool) {
+	version = strings.TrimSpace(version)
+	for _, d := range list {
+		if strings.TrimSpace(d.Version) == version {
+			return d, true
+		}
+	}
+	return Distribution{}, false
+}
+
+// SHA256 returns the distribution's hash after checking that it is a hex-encoded SHA-256.
+func (d Distribution) SHA256() (string, error) {
+	h := strings.ToLower(strings.TrimSpace(d.Hash))
+	if len(h) != 64 {
+		return "", fmt.Errorf("Ballerina Central lists no SHA-256 for distribution %s", d.Version)
+	}
+	if _, err := hex.DecodeString(h); err != nil {
+		return "", fmt.Errorf("Ballerina Central lists an invalid SHA-256 for distribution %s: %q", d.Version, d.Hash)
+	}
+	return h, nil
 }
 
 // Client calls the update-tool API.
