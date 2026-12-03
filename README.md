@@ -26,9 +26,13 @@ docker run -p 9090:9090 my-service
 `ballerina/distribution` picks the version during detect. The first of these that is set wins:
 
 1. `BP_BALLERINA_VERSION`: an exact version, a constraint such as `2201.13.*`, or `latest`
-2. `Ballerina.toml` → `[package].distribution`
-3. `Dependencies.toml` → `[ballerina].distribution-version`
+2. `Dependencies.toml` → `[ballerina].distribution-version`. `bal` rewrites it on every build, so
+   it names the distribution the project was last built with.
+3. `Ballerina.toml` → `[package].distribution`
 4. The newest distribution this buildpack lists. The build log warns that it isn't pinned.
+
+When `Dependencies.toml` and `Ballerina.toml` name different versions, the `Dependencies.toml` one
+is used and the build log names both.
 
 The Java release comes from the JRE Central declares for that distribution. `ballerina/jre` installs
 the newest Temurin JRE of that release, unless `BP_JVM_VERSION` says otherwise.

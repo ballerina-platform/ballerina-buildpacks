@@ -58,6 +58,9 @@ func Detect(context libcnb.DetectContext) (libcnb.DetectResult, error) {
 	if err != nil {
 		return libcnb.DetectResult{}, err
 	}
+	if res.Mismatch != nil {
+		logger.Bodyf("%s", res.Mismatch)
+	}
 
 	return libcnb.DetectResult{
 		Pass: true,

@@ -1,6 +1,7 @@
 package version_test
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -27,7 +28,8 @@ func TestResolvePrecedence(t *testing.T) {
 	}{
 		{"nothing set picks newest", "", project.Project{}, "2201.14.1", version.SourceLatest, false},
 		{"Dependencies.toml", "", project.Project{DependenciesDistribution: "2201.13.7"}, "2201.13.7", version.SourceDependencies, true},
-		{"Ballerina.toml beats Dependencies.toml", "", project.Project{Distribution: "2201.13.0", DependenciesDistribution: "2201.13.7"}, "2201.13.0", version.SourceBallerina, true},
+		{"Ballerina.toml", "", project.Project{Distribution: "2201.13.0"}, "2201.13.0", version.SourceBallerina, true},
+		{"Dependencies.toml beats Ballerina.toml", "", project.Project{Distribution: "2201.13.0", DependenciesDistribution: "2201.13.7"}, "2201.13.7", version.SourceDependencies, true},
 		{"override beats files", "2201.8.5", project.Project{Distribution: "2201.13.0"}, "2201.8.5", version.SourceEnv, true},
 		{"override constraint", "2201.13.*", project.Project{}, "2201.13.7", version.SourceEnv, true},
 		{"override latest", "latest", project.Project{Distribution: "2201.13.0"}, "2201.14.1", version.SourceEnv, false},
@@ -41,6 +43,51 @@ func TestResolvePrecedence(t *testing.T) {
 				t.Errorf("got %+v", r)
 			}
 		})
+	}
+}
+
+func TestResolveMismatch(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		project project.Project
+		want    *version.Mismatch
+	}{
+		{"differ", project.Project{Distribution: "2201.13.0", DependenciesDistribution: "2201.13.7"},
+			&version.Mismatch{Dependencies: "2201.13.7", Ballerina: "2201.13.0"}},
+		{"same", project.Project{Distribution: "2201.13.7", DependenciesDistribution: "2201.13.7"}, nil},
+		{"only Dependencies.toml", project.Project{DependenciesDistribution: "2201.13.7"}, nil},
+		{"only Ballerina.toml", project.Project{Distribution: "2201.13.7"}, nil},
+		{"unparsable Ballerina.toml value is reported, not fatal", project.Project{Distribution: "swan-lake", DependenciesDistribution: "2201.13.7"},
+			&version.Mismatch{Dependencies: "2201.13.7", Ballerina: "swan-lake"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := version.Resolve("", tc.project, available)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(r.Mismatch, tc.want) {
+				t.Errorf("got %+v, want %+v", r.Mismatch, tc.want)
+			}
+		})
+	}
+}
+
+func TestResolveMismatchIgnoredWithOverride(t *testing.T) {
+	r, err := version.Resolve("2201.8.5", project.Project{Distribution: "2201.13.0", DependenciesDistribution: "2201.13.7"}, available)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Mismatch != nil {
+		t.Errorf("expected no mismatch when BP_BALLERINA_VERSION is set, got %+v", r.Mismatch)
+	}
+}
+
+func TestMismatchString(t *testing.T) {
+	got := version.Mismatch{Dependencies: "2201.13.7", Ballerina: "2201.13.0"}.String()
+	for _, want := range []string{"Dependencies.toml", "2201.13.7", "Ballerina.toml", "2201.13.0", "using 2201.13.7"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q does not mention %q", got, want)
+		}
 	}
 }
 

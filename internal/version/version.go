@@ -53,6 +53,21 @@ type Resolution struct {
 
 	// Pinned is false when no input named a version and the newest one was picked.
 	Pinned bool
+
+	// Mismatch is set when Dependencies.toml and Ballerina.toml name different distributions.
+	// The Dependencies.toml one is used.
+	Mismatch *Mismatch
+}
+
+// Mismatch records the two versions when the project files disagree.
+type Mismatch struct {
+	Dependencies string
+	Ballerina    string
+}
+
+func (m Mismatch) String() string {
+	return fmt.Sprintf("%s is %s and %s is %s; using %s", SourceDependencies, m.Dependencies,
+		SourceBallerina, m.Ballerina, m.Dependencies)
 }
 
 // FromMetadata reads [[metadata.ballerina-distributions]] from a buildpack's metadata.
@@ -80,9 +95,11 @@ func FromMetadata(metadata map[string]interface{}) ([]Distribution, error) {
 }
 
 // Resolve picks the distribution for a project. The first of these that is set wins:
-// override (BP_BALLERINA_VERSION), Ballerina.toml, Dependencies.toml, then the newest available.
-// Versions from the project files must match a distribution exactly; the override may also be
-// "latest" or a semver constraint such as "2201.13.*".
+// override (BP_BALLERINA_VERSION), Dependencies.toml, Ballerina.toml, then the newest available.
+// Dependencies.toml comes first because bal rewrites it on every build, while Ballerina.toml's
+// distribution is written once by bal new and can be stale. Versions from the project files must
+// match a distribution exactly; the override may also be "latest" or a semver constraint such
+// as "2201.13.*".
 func Resolve(override string, p project.Project, available []Distribution) (Resolution, error) {
 	sorted, err := sortDescending(available)
 	if err != nil {
@@ -109,8 +126,8 @@ func Resolve(override string, p project.Project, available []Distribution) (Reso
 		value  string
 		source Source
 	}{
-		{p.Distribution, SourceBallerina},
 		{p.DependenciesDistribution, SourceDependencies},
+		{p.Distribution, SourceBallerina},
 	} {
 		if pin.value == "" {
 			continue
@@ -121,13 +138,29 @@ func Resolve(override string, p project.Project, available []Distribution) (Reso
 		}
 		for _, d := range sorted {
 			if semver.MustParse(d.Version).Equal(want) {
-				return Resolution{Distribution: d, Source: pin.source, Pinned: true}, nil
+				return Resolution{Distribution: d, Source: pin.source, Pinned: true, Mismatch: mismatch(p)}, nil
 			}
 		}
 		return Resolution{}, notAvailable(pin.value, pin.source, sorted)
 	}
 
 	return Resolution{Distribution: sorted[0], Source: SourceLatest, Pinned: false}, nil
+}
+
+// mismatch reports whether both project files name a version and the versions differ.
+func mismatch(p project.Project) *Mismatch {
+	if p.DependenciesDistribution == "" || p.Distribution == "" {
+		return nil
+	}
+	if p.DependenciesDistribution == p.Distribution {
+		return nil
+	}
+	a, errA := semver.NewVersion(p.DependenciesDistribution)
+	b, errB := semver.NewVersion(p.Distribution)
+	if errA == nil && errB == nil && a.Equal(b) {
+		return nil
+	}
+	return &Mismatch{Dependencies: p.DependenciesDistribution, Ballerina: p.Distribution}
 }
 
 func sortDescending(available []Distribution) ([]Distribution, error) {

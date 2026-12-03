@@ -35,7 +35,7 @@ func (b Build) Build(context libcnb.BuildContext, _ *libcnb.BuildResult) ([]libp
 	b.Logger.Headerf("Ballerina %s, from %s", v, source)
 	if pinned, _ := entry.Metadata["pinned"].(bool); !pinned {
 		b.Logger.Header("WARNING: the Ballerina version is not pinned, so a newer buildpack may build this app with a newer distribution. " +
-			"Set [package].distribution in Ballerina.toml, or BP_BALLERINA_VERSION, to pin it.")
+			"Commit Dependencies.toml, set [package].distribution in Ballerina.toml, or set BP_BALLERINA_VERSION to pin it.")
 	}
 
 	md, err := libpak.NewBuildModuleMetadata(context.Buildpack.Metadata)
