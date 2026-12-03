@@ -4,7 +4,7 @@ Cloud Native Buildpacks that turn a Ballerina package into a runnable OCI image,
 Dockerfile.
 
 ```
-pack build my-service --builder <ballerina builder> --path ./my-service
+pack build my-service --builder ghcr.io/ballerina-platform/ballerina-builder:noble --path ./my-service
 docker run -p 9090:9090 my-service
 ```
 
@@ -70,3 +70,6 @@ PUBLISH=true BUILDER_IMAGE=localhost:5005/ballerina-builder:noble-amd64 scripts/
 pack build localhost:5005/hello:amd64 --builder localhost:5005/ballerina-builder:noble-amd64 \
   --path samples/hello-service --platform linux/amd64 --publish --trust-builder
 ```
+
+The Release workflow publishes the builder to `ghcr.io/ballerina-platform/ballerina-builder`. It runs
+on a `v*` tag, which also adds a `<version>-noble` tag, or by hand on `main`.

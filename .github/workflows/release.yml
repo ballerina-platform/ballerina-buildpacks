@@ -1,0 +1,101 @@
+# Publishes the builder to GHCR: one image per architecture, built on a native runner, then a
+# multi-arch :noble index over both. A v* tag also publishes <version>-noble.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/ballerina-builder
+  PACK_VERSION: 0.40.10
+
+jobs:
+  builder:
+    if: >-
+      github.repository_owner == 'ballerina-platform' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            pack: linux
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            pack: linux-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Install pack
+        run: |
+          curl -fsSL "https://github.com/buildpacks/pack/releases/download/v${PACK_VERSION}/pack-v${PACK_VERSION}-${{ matrix.pack }}.tgz" |
+            sudo tar -xz -C /usr/local/bin pack
+
+      - run: make test
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Create builder
+        run: BUILDER_IMAGE="${IMAGE}:noble-${{ matrix.arch }}" scripts/package.sh ${{ matrix.arch }}
+
+      # Checks the Go modules compiled into the buildpacks. The builder's OS packages come from
+      # Paketo's build image and are not ours to fix, so they don't block a release.
+      - name: Scan buildpacks
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: rootfs
+          scan-ref: out/${{ matrix.arch }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Publish builder
+        run: docker push "${IMAGE}:noble-${{ matrix.arch }}"
+
+  index:
+    needs: builder
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Create multi-arch tags
+        run: |
+          tags=(-t "${IMAGE}:noble")
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tags+=(-t "${IMAGE}:${GITHUB_REF_NAME#v}-noble")
+          fi
+          docker buildx imagetools create "${tags[@]}" "${IMAGE}:noble-amd64" "${IMAGE}:noble-arm64"
+          docker buildx imagetools inspect "${IMAGE}:noble"
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --generate-notes \
+            --notes "Builder: \`${IMAGE}:${GITHUB_REF_NAME#v}-noble\` (linux/amd64, linux/arm64)"
