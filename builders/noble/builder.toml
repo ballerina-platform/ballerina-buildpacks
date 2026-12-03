@@ -1,0 +1,32 @@
+# Buildpack URIs are relative to this file once scripts/package.sh copies it into out/<arch>/.
+description = "Ubuntu 24.04 Noble builder for Ballerina applications"
+
+[[buildpacks]]
+  uri = "jre"
+
+[[buildpacks]]
+  uri = "distribution"
+
+[[buildpacks]]
+  uri = "build"
+
+[[buildpacks]]
+  uri = "ballerina"
+
+[[order]]
+
+  [[order.group]]
+    id = "ballerina/ballerina"
+    version = "0.1.0"
+
+[build]
+  image = "docker.io/paketobuildpacks/ubuntu-noble-build:0.0.156"
+
+[run]
+
+  [[run.images]]
+    image = "docker.io/paketobuildpacks/ubuntu-noble-run:0.0.156"
+
+[[targets]]
+  os = "linux"
+  arch = "ARCH"

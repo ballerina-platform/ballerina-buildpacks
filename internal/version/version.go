@@ -1,0 +1,154 @@
+// Package version decides which Ballerina distribution a build uses and which Java it needs.
+package version
+
+import (
+	"bytes"
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/BurntSushi/toml"
+	"github.com/Masterminds/semver/v3"
+
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/project"
+)
+
+// MetadataKey is the buildpack.toml table, [[metadata.ballerina-distributions]], that lists
+// each distribution the buildpack can install with the Java version Central declares for it.
+// tools/manifest-gen writes it.
+const MetadataKey = "ballerina-distributions"
+
+// Latest is the BP_BALLERINA_VERSION value that asks for the newest distribution in the manifest.
+const Latest = "latest"
+
+// Distribution is one entry of [[metadata.ballerina-distributions]].
+type Distribution struct {
+	Version string `toml:"version"`
+
+	// JavaVersion is the JRE Central declares for this distribution, e.g. "21.0.5+11".
+	JavaVersion string `toml:"java-version"`
+}
+
+// JavaMajor returns the Java feature release, e.g. "21".
+func (d Distribution) JavaMajor() string {
+	major, _, _ := strings.Cut(d.JavaVersion, ".")
+	major, _, _ = strings.Cut(major, "+")
+	return major
+}
+
+// Source says where the chosen version came from, for logging.
+type Source string
+
+const (
+	SourceEnv          Source = "BP_BALLERINA_VERSION"
+	SourceBallerina    Source = "Ballerina.toml [package].distribution"
+	SourceDependencies Source = "Dependencies.toml [ballerina].distribution-version"
+	SourceLatest       Source = "the newest distribution in this buildpack"
+)
+
+// Resolution is the outcome of Resolve.
+type Resolution struct {
+	Distribution Distribution
+	Source       Source
+
+	// Pinned is false when no input named a version and the newest one was picked.
+	Pinned bool
+}
+
+// FromMetadata reads [[metadata.ballerina-distributions]] from a buildpack's metadata.
+func FromMetadata(metadata map[string]interface{}) ([]Distribution, error) {
+	raw, ok := metadata[MetadataKey]
+	if !ok {
+		return nil, fmt.Errorf("buildpack.toml has no [[metadata.%s]] table", MetadataKey)
+	}
+
+	// Round-trip through TOML so the table decodes with the same rules as the file.
+	buf := &bytes.Buffer{}
+	if err := toml.NewEncoder(buf).Encode(map[string]interface{}{"d": raw}); err != nil {
+		return nil, fmt.Errorf("unable to encode [[metadata.%s]]\n%w", MetadataKey, err)
+	}
+	var out struct {
+		D []Distribution `toml:"d"`
+	}
+	if _, err := toml.Decode(buf.String(), &out); err != nil {
+		return nil, fmt.Errorf("unable to decode [[metadata.%s]]\n%w", MetadataKey, err)
+	}
+	if len(out.D) == 0 {
+		return nil, fmt.Errorf("[[metadata.%s]] is empty", MetadataKey)
+	}
+	return out.D, nil
+}
+
+// Resolve picks the distribution for a project. The first of these that is set wins:
+// override (BP_BALLERINA_VERSION), Ballerina.toml, Dependencies.toml, then the newest available.
+// Versions from the project files must match a distribution exactly; the override may also be
+// "latest" or a semver constraint such as "2201.13.*".
+func Resolve(override string, p project.Project, available []Distribution) (Resolution, error) {
+	sorted, err := sortDescending(available)
+	if err != nil {
+		return Resolution{}, err
+	}
+
+	if override = strings.TrimSpace(override); override != "" {
+		if strings.EqualFold(override, Latest) {
+			return Resolution{Distribution: sorted[0], Source: SourceEnv, Pinned: false}, nil
+		}
+		c, err := semver.NewConstraint(override)
+		if err != nil {
+			return Resolution{}, fmt.Errorf("BP_BALLERINA_VERSION %q is not a version or constraint\n%w", override, err)
+		}
+		for _, d := range sorted {
+			if c.Check(semver.MustParse(d.Version)) {
+				return Resolution{Distribution: d, Source: SourceEnv, Pinned: true}, nil
+			}
+		}
+		return Resolution{}, notAvailable(override, SourceEnv, sorted)
+	}
+
+	for _, pin := range []struct {
+		value  string
+		source Source
+	}{
+		{p.Distribution, SourceBallerina},
+		{p.DependenciesDistribution, SourceDependencies},
+	} {
+		if pin.value == "" {
+			continue
+		}
+		want, err := semver.NewVersion(pin.value)
+		if err != nil {
+			return Resolution{}, fmt.Errorf("%s %q is not a valid version\n%w", pin.source, pin.value, err)
+		}
+		for _, d := range sorted {
+			if semver.MustParse(d.Version).Equal(want) {
+				return Resolution{Distribution: d, Source: pin.source, Pinned: true}, nil
+			}
+		}
+		return Resolution{}, notAvailable(pin.value, pin.source, sorted)
+	}
+
+	return Resolution{Distribution: sorted[0], Source: SourceLatest, Pinned: false}, nil
+}
+
+func sortDescending(available []Distribution) ([]Distribution, error) {
+	if len(available) == 0 {
+		return nil, fmt.Errorf("this buildpack lists no Ballerina distributions")
+	}
+	sorted := make([]Distribution, len(available))
+	copy(sorted, available)
+	for _, d := range sorted {
+		if _, err := semver.NewVersion(d.Version); err != nil {
+			return nil, fmt.Errorf("distribution version %q in buildpack.toml is invalid\n%w", d.Version, err)
+		}
+	}
+	sort.SliceStable(sorted, func(i, j int) bool {
+		return semver.MustParse(sorted[i].Version).GreaterThan(semver.MustParse(sorted[j].Version))
+	})
+	return sorted, nil
+}
+
+func notAvailable(want string, source Source, sorted []Distribution) error {
+	return fmt.Errorf("%s asks for Ballerina %s, which this buildpack version does not include "+
+		"(it has %s to %s). Use a newer buildpack, or set BP_BALLERINA_VERSION to an available version",
+		source, want, sorted[len(sorted)-1].Version, sorted[0].Version)
+}
