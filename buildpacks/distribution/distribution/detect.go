@@ -71,13 +71,19 @@ func (d Detector) Detect(context libcnb.DetectContext) (libcnb.DetectResult, err
 		return libcnb.DetectResult{}, err
 	}
 	override, _ := cr.Resolve("BP_BALLERINA_VERSION")
-	res, err := version.Resolve(override, p, dists)
+	offline := cr.ResolveBool("BP_BALLERINA_OFFLINE")
 
+	var res version.Resolution
 	var download *central.Distribution
-	var missing *version.NotAvailableError
-	if errors.As(err, &missing) && missing.Exact {
-		res, download, err = d.fromCentral(missing, dists, cr.ResolveBool("BP_BALLERINA_OFFLINE"))
-		res.Mismatch = missing.Mismatch
+	if strings.EqualFold(strings.TrimSpace(override), version.LatestOnline) {
+		res, download, err = d.latestOnline(dists, offline)
+	} else {
+		res, err = version.Resolve(override, p, dists)
+		var missing *version.NotAvailableError
+		if errors.As(err, &missing) && missing.Exact {
+			res, download, err = d.fromCentral(missing, dists, offline)
+			res.Mismatch = missing.Mismatch
+		}
 	}
 	if err != nil {
 		return libcnb.DetectResult{}, err
@@ -129,21 +135,63 @@ func (d Detector) fromCentral(missing *version.NotAvailableError, dists []versio
 		return version.Resolution{}, nil, missing
 	}
 
-	hash, err := found.SHA256()
+	dist, download, err := fromCentralEntry(found, dists)
 	if err != nil {
 		return version.Resolution{}, nil, err
+	}
+	return version.Resolution{Distribution: dist, Source: missing.Source, Pinned: true}, download, nil
+}
+
+// latestOnline picks the newest release Ballerina Central lists now. When the manifest has that
+// release too, the manifest entry is used; otherwise it is downloaded as fromCentral does.
+func (d Detector) latestOnline(dists []version.Distribution, offline bool) (version.Resolution, *central.Distribution, error) {
+	if offline {
+		return version.Resolution{}, nil, fmt.Errorf("BP_BALLERINA_VERSION=%s asks Ballerina Central for its newest "+
+			"distribution, and BP_BALLERINA_OFFLINE is set. Set BP_BALLERINA_VERSION to a version, or to latest for the "+
+			"newest this buildpack lists", version.LatestOnline)
+	}
+
+	list, err := d.Central.Distributions(context.Background())
+	if err != nil {
+		return version.Resolution{}, nil, fmt.Errorf("BP_BALLERINA_VERSION=%s needs Ballerina Central, which failed\n%w", version.LatestOnline, err)
+	}
+	releases := central.Releases(list, nil)
+	if len(releases) == 0 {
+		return version.Resolution{}, nil, fmt.Errorf("Ballerina Central lists no 2201.x release")
+	}
+	newest := releases[0]
+
+	res := version.Resolution{Source: version.SourceLatestOnline, Pinned: false}
+	for _, dist := range dists {
+		if dist.Version == newest.Version {
+			res.Distribution = dist
+			return res, nil, nil
+		}
+	}
+	dist, download, err := fromCentralEntry(newest, dists)
+	if err != nil {
+		return version.Resolution{}, nil, err
+	}
+	res.Distribution = dist
+	return res, download, nil
+}
+
+// fromCentralEntry checks a distribution from Central's list and returns it with its download.
+func fromCentralEntry(found central.Distribution, dists []version.Distribution) (version.Distribution, *central.Distribution, error) {
+	hash, err := found.SHA256()
+	if err != nil {
+		return version.Distribution{}, nil, err
 	}
 	found.Hash = hash
 	java, err := found.JavaVersion()
 	if err != nil {
-		return version.Resolution{}, nil, err
+		return version.Distribution{}, nil, err
 	}
 
 	dist := version.Distribution{Version: found.Version, JavaVersion: java}
 	if releases := version.JavaReleases(dists); !slices.Contains(releases, dist.JavaMajor()) {
-		return version.Resolution{}, nil, fmt.Errorf("Ballerina %s needs Java %s, and the JRE buildpack released with "+
+		return version.Distribution{}, nil, fmt.Errorf("Ballerina %s needs Java %s, and the JRE buildpack released with "+
 			"this buildpack has only Java %s. Use a newer buildpack", found.Version, dist.JavaMajor(), strings.Join(releases, ", "))
 	}
-
-	return version.Resolution{Distribution: dist, Source: missing.Source, Pinned: true}, &found, nil
+	return dist, &found, nil
 }

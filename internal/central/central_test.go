@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Masterminds/semver/v3"
+
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/central"
 )
 
@@ -68,5 +70,27 @@ func TestSHA256(t *testing.T) {
 		if _, err := (central.Distribution{Version: "x", Hash: bad}).SHA256(); err == nil {
 			t.Errorf("%q: expected an error", bad)
 		}
+	}
+}
+
+func TestReleases(t *testing.T) {
+	list := []central.Distribution{
+		{Version: "2201.13.7"}, {Version: "1.2.38"}, {Version: "slbeta6"}, {Version: "2201.0.0-rc1"},
+		{Version: "2201.14.2"}, {Version: "2201.8.5"}, {Version: "2201.14.0"},
+	}
+	var got []string
+	for _, d := range central.Releases(list, nil) {
+		got = append(got, d.Version)
+	}
+	if strings.Join(got, ",") != "2201.14.2,2201.14.0,2201.13.7,2201.8.5" {
+		t.Errorf("got %q", got)
+	}
+
+	got = nil
+	for _, d := range central.Releases(list, semver.MustParse("2201.13.0")) {
+		got = append(got, d.Version)
+	}
+	if strings.Join(got, ",") != "2201.14.2,2201.14.0,2201.13.7" {
+		t.Errorf("with floor, got %q", got)
 	}
 }

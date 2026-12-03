@@ -174,3 +174,10 @@ func TestNotAvailableErrorCarriesMismatch(t *testing.T) {
 		t.Errorf("got %+v, want %+v", missing.Mismatch, want)
 	}
 }
+
+func TestResolveLeavesLatestOnlineToTheCaller(t *testing.T) {
+	_, err := version.Resolve("latest-online", project.Project{}, available)
+	if err == nil || !strings.Contains(err.Error(), "Central") {
+		t.Errorf("expected an error, got %v", err)
+	}
+}

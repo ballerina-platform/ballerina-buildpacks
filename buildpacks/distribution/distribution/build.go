@@ -12,6 +12,7 @@ import (
 	"github.com/paketo-buildpacks/libpak/v2/log"
 
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/central"
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/version"
 )
 
 // Build installs the distribution chosen during detect.
@@ -36,7 +37,11 @@ func (b Build) Build(context libcnb.BuildContext, _ *libcnb.BuildResult) ([]libp
 	}
 	source, _ := entry.Metadata["source"].(string)
 	b.Logger.Headerf("Ballerina %s, from %s", v, source)
-	if pinned, _ := entry.Metadata["pinned"].(bool); !pinned {
+	if source == string(version.SourceLatestOnline) {
+		b.Logger.Headerf("WARNING: %s picked Ballerina %s, the newest distribution in Ballerina Central now. "+
+			"This build isn't reproducible: the same source can get a different distribution later. "+
+			"Pin a version to avoid that.", version.SourceLatestOnline, v)
+	} else if pinned, _ := entry.Metadata["pinned"].(bool); !pinned {
 		b.Logger.Header("WARNING: the Ballerina version is not pinned, so a newer buildpack may build this app with a newer distribution. " +
 			"Commit Dependencies.toml, set [package].distribution in Ballerina.toml, or set BP_BALLERINA_VERSION to pin it.")
 	}

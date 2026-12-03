@@ -189,3 +189,67 @@ func TestDetectFailures(t *testing.T) {
 		})
 	}
 }
+
+func TestDetectLatestOnline(t *testing.T) {
+	newer := central.Distribution{Version: "2201.14.2", Location: "https://dist.ballerina.io/downloads/2201.14.2/ballerina-2201.14.2.zip",
+		Hash: hash, Dependencies: []central.Dependency{{Name: "jdk-25.0.5+8-jre"}}}
+	listed := central.Distribution{Version: "2201.14.1", Location: "https://dist.ballerina.io/downloads/2201.14.1/ballerina-2201.14.1.zip",
+		Hash: hash, Dependencies: []central.Dependency{{Name: "jdk-25.0.3+9-jre"}}}
+	milestone := central.Distribution{Version: "2201.15.0-m1", Hash: hash, Dependencies: []central.Dependency{{Name: "jdk-25.0.5+8-jre"}}}
+	old := central.Distribution{Version: "1.2.38", Hash: hash, Dependencies: []central.Dependency{{Name: "jdk8u265-b01-jre"}}}
+
+	for _, tc := range []struct {
+		name         string
+		list         []central.Distribution
+		want         string
+		wantLocation interface{}
+	}{
+		{"newer than the manifest", []central.Distribution{old, listed, milestone, newer}, "2201.14.2", newer.Location},
+		{"the manifest's newest", []central.Distribution{old, milestone, listed}, "2201.14.1", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("BP_BALLERINA_VERSION", "latest-online")
+			c := &fakeCentral{list: tc.list}
+			r, err := detect(t, c, detectContext(t, "[package]\ndistribution = \"2201.13.7\"\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := requirement(t, r, "ballerina")
+			if b["version"] != tc.want || b["location"] != tc.wantLocation ||
+				b["source"] != "BP_BALLERINA_VERSION=latest-online" || b["pinned"] != false {
+				t.Errorf("ballerina metadata %+v", b)
+			}
+			if c.calls != 1 {
+				t.Errorf("Central was called %d times", c.calls)
+			}
+		})
+	}
+}
+
+func TestDetectLatestOnlineFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		offline bool
+		central *fakeCentral
+		want    string
+	}{
+		{"offline", true, &fakeCentral{list: centralList}, "BP_BALLERINA_OFFLINE"},
+		{"Central unreachable", false, &fakeCentral{fail: true}, "503"},
+		{"no releases", false, &fakeCentral{list: []central.Distribution{{Version: "slbeta6"}}}, "no 2201.x release"},
+		{"Java release not in the JRE manifest", false, &fakeCentral{list: centralList}, "Java 29"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("BP_BALLERINA_VERSION", "latest-online")
+			if tc.offline {
+				t.Setenv("BP_BALLERINA_OFFLINE", "true")
+			}
+			_, err := detect(t, tc.central, detectContext(t, "[package]\n"))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("expected an error mentioning %q, got %v", tc.want, err)
+			}
+			if tc.offline && tc.central.calls != 0 {
+				t.Error("Central was called offline")
+			}
+		})
+	}
+}

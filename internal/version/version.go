@@ -22,6 +22,10 @@ const MetadataKey = "ballerina-distributions"
 // Latest is the BP_BALLERINA_VERSION value that asks for the newest distribution in the manifest.
 const Latest = "latest"
 
+// LatestOnline is the BP_BALLERINA_VERSION value that asks for the newest distribution Ballerina
+// Central has when the build runs. Resolve doesn't handle it, because it needs Central.
+const LatestOnline = "latest-online"
+
 // Distribution is one entry of [[metadata.ballerina-distributions]].
 type Distribution struct {
 	Version string `toml:"version"`
@@ -45,6 +49,7 @@ const (
 	SourceBallerina    Source = "Ballerina.toml [package].distribution"
 	SourceDependencies Source = "Dependencies.toml [ballerina].distribution-version"
 	SourceLatest       Source = "the newest distribution in this buildpack"
+	SourceLatestOnline Source = "BP_BALLERINA_VERSION=latest-online"
 )
 
 // Resolution is the outcome of Resolve.
@@ -110,6 +115,9 @@ func Resolve(override string, p project.Project, available []Distribution) (Reso
 	if override = strings.TrimSpace(override); override != "" {
 		if strings.EqualFold(override, Latest) {
 			return Resolution{Distribution: sorted[0], Source: SourceEnv, Pinned: false}, nil
+		}
+		if strings.EqualFold(override, LatestOnline) {
+			return Resolution{}, fmt.Errorf("BP_BALLERINA_VERSION=%s needs Ballerina Central", LatestOnline)
 		}
 		c, err := semver.NewConstraint(override)
 		if err != nil {

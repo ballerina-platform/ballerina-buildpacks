@@ -26,7 +26,7 @@ api = "0.10"
   [[metadata.configurations]]
     build = true
     default = ""
-    description = "the Ballerina distribution to use: an exact version, a constraint such as 2201.13.*, or latest"
+    description = "the Ballerina distribution to use: an exact version, a constraint such as 2201.13.*, latest (the newest this buildpack lists), or latest-online (the newest in Ballerina Central at build time; not reproducible)"
     name = "BP_BALLERINA_VERSION"
 
   [[metadata.configurations]]

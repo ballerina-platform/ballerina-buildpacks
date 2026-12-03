@@ -25,7 +25,8 @@ docker run -p 9090:9090 my-service
 
 `ballerina/distribution` picks the version during detect. The first of these that is set wins:
 
-1. `BP_BALLERINA_VERSION`: an exact version, a constraint such as `2201.13.*`, or `latest`
+1. `BP_BALLERINA_VERSION`: an exact version, a constraint such as `2201.13.*`, `latest` or
+   `latest-online` (see below)
 2. `Dependencies.toml` → `[ballerina].distribution-version`. `bal` rewrites it on every build, so
    it names the distribution the project was last built with.
 3. `Ballerina.toml` → `[package].distribution`
@@ -40,6 +41,11 @@ The Java release it needs must be one this buildpack's JRE has. With `BP_BALLERI
 Central isn't asked and the build fails instead. A constraint such as `2201.13.*` only matches
 versions this buildpack lists.
 
+`latest` is the newest distribution this buildpack lists. `latest-online` asks Ballerina Central for
+its newest 2201.x release when the build runs, and downloads it the same way if this buildpack
+doesn't list it. The same source can then build with a different distribution later, so the build
+log warns that it isn't reproducible. It fails with `BP_BALLERINA_OFFLINE=true`.
+
 The Java release comes from the JRE Central declares for that distribution. `ballerina/jre` installs
 the newest Temurin JRE of that release, unless `BP_JVM_VERSION` says otherwise.
 
@@ -47,7 +53,7 @@ the newest Temurin JRE of that release, unless `BP_JVM_VERSION` says otherwise.
 
 | Variable | Default | |
 |---|---|---|
-| `BP_BALLERINA_VERSION` | | See above |
+| `BP_BALLERINA_VERSION` | | A version, a constraint, `latest` or `latest-online`. See above |
 | `BP_BALLERINA_PROJECT_PATH` | | Package directory, relative to the app root |
 | `BP_BALLERINA_BUILD_ARGS` | | Extra `bal build` arguments. Split like a shell would, never run through one. `--cloud`, `--output`/`-o` and `--graalvm` are rejected |
 | `BP_BALLERINA_STICKY` | `true` | Pass `--sticky` |

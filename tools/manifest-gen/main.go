@@ -55,11 +55,7 @@ func run(ctx context.Context, root, minVersion string) error {
 
 	var dists []distribution
 	majors := map[string]bool{}
-	for _, d := range all {
-		v, err := semver.NewVersion(d.Version)
-		if err != nil || v.Prerelease() != "" || v.Major() != 2201 || v.LessThan(floor) {
-			continue // 1.x, Swan Lake milestones and anything below the floor
-		}
+	for _, d := range central.Releases(all, floor) {
 		java, err := d.JavaVersion()
 		if err != nil {
 			return err
@@ -71,9 +67,6 @@ func run(ctx context.Context, root, minVersion string) error {
 		major, _, _ := strings.Cut(java, ".")
 		majors[major] = true
 	}
-	sort.Slice(dists, func(i, j int) bool {
-		return semver.MustParse(dists[i].Version).GreaterThan(semver.MustParse(dists[j].Version))
-	})
 
 	var jres []jre
 	for _, major := range sortedKeys(majors) {
