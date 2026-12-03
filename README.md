@@ -135,6 +135,24 @@ The app layer's CycloneDX SBOM lists the Ballerina packages in the JAR, from `De
 registered PURL type for Ballerina, so the PURLs are generic, with the org as the namespace:
 `pkg:generic/ballerina/http@2.14.1`.
 
+### Cloud.toml
+
+`Cloud.toml` configures Ballerina's code-to-cloud images and Kubernetes artifacts. A buildpack only
+produces the image, so `ballerina/build` uses one part of it and logs every other key it ignores,
+with the reason:
+
+- `[[container.copy.files]]` is used. Each `sourceFile` (a file or directory, relative to the
+  package) is copied into a launch layer at its `target` path under
+  `/layers/ballerina_build/cloud-files`, because a buildpack can't write to the target itself. The
+  build log gives each file's path in the image. A `Config.toml` target is added to
+  `BAL_CONFIG_FILES`, so the app reads it; a `BAL_CONFIG_FILES` set when the container starts
+  replaces it. A `Config.toml` copied this way is in the image, readable by anyone who can pull it.
+- `[container.image]` `name`, `repository` and `tag`: the platform names the image.
+- `[container.image]` `base`, `entrypoint` and `user` (warnings): the builder's run image, the
+  buildpack's start command and the run image's user apply instead.
+- `[settings]`, `[cloud.*]` and `[graalvm]`: code-to-cloud output, deployment configuration and
+  native images aren't part of a buildpack image.
+
 ## Develop
 
 Needs Go (the toolchain in `go.mod` downloads automatically), Docker and `pack`.

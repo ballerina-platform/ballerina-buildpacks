@@ -82,6 +82,24 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 		return result, err
 	}
 
+	cloud, err := project.LoadCloud(dir)
+	if err != nil {
+		return result, err
+	}
+	var copies []CloudFile
+	if cloud != nil {
+		for _, n := range CloudNotes(cloud.Keys) {
+			if n.Warning {
+				b.Logger.Headerf("WARNING: %s", n.Message)
+			} else {
+				b.Logger.Header(n.Message)
+			}
+		}
+		if copies, err = ResolveCloudFiles(context.ApplicationPath, dir, cloud.CopyFiles); err != nil {
+			return result, err
+		}
+	}
+
 	cache, err := b.centralCache(context)
 	if err != nil {
 		return result, err
@@ -141,6 +159,14 @@ func (b Build) Build(context libcnb.BuildContext) (libcnb.BuildResult, error) {
 	tool := sbom.Tool{Name: context.Buildpack.Info.ID, Version: context.Buildpack.Info.Version}
 	if err := b.appSBOM(app, dir, tool); err != nil {
 		return result, err
+	}
+
+	if len(copies) > 0 {
+		files, err := b.cloudFiles(context, copies)
+		if err != nil {
+			return result, err
+		}
+		result.Layers = append(result.Layers, files)
 	}
 
 	result.Labels = append(result.Labels,
