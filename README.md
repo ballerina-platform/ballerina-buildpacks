@@ -123,6 +123,13 @@ the user's on the `bal build` command line.
 `$BALLERINA_BUILD_OUTPUT_DIR`, for example to read generated OpenAPI specs. The image doesn't
 include it.
 
+## SBOM
+
+The JRE and distribution layers each get a CycloneDX SBOM (`<layer>.sbom.cdx.json`) and a Syft one,
+listing the dependency's version, PURL, CPE, license and SHA-256. The JRE is in the image, so
+`pack sbom download <image>` returns its SBOM. The distribution is only used to build, so its SBOM
+is in the build SBOM, which `pack build --sbom-output-dir <dir>` writes.
+
 ## Develop
 
 Needs Go (the toolchain in `go.mod` downloads automatically), Docker and `pack`.

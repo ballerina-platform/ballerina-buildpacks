@@ -23,6 +23,7 @@ import (
 
 	"github.com/ballerina-platform/ballerina-buildpacks/buildpacks/jre/jre"
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/cacerts"
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/sbom"
 )
 
 func throwawayCA(t *testing.T, name string) []byte {
@@ -102,15 +103,15 @@ func TestNewJRELayerMetadataTracksCertificates(t *testing.T) {
 	dep := libpak.BuildModuleDependency{ID: "jre", Name: "Eclipse Temurin JRE", Version: "21.0.9+10", Checksum: "sha256:abc"}
 	logger := log.NewPaketoLogger(&bytes.Buffer{})
 
-	plain := jre.NewJRE(dep, libpak.DependencyCache{}, libcnb.LayerTypes{Launch: true}, nil, logger)
+	plain := jre.NewJRE(dep, libpak.DependencyCache{}, libcnb.LayerTypes{Launch: true}, nil, sbom.Tool{}, logger)
 	if !reflect.DeepEqual(plain.LayerContributor.ExpectedMetadata, dep.GetMetadata()) {
 		t.Errorf("without certificates the metadata should stay the dependency's, got %+v", plain.LayerContributor.ExpectedMetadata)
 	}
 
 	a, _ := cacerts.FromPEM("a", throwawayCA(t, "a"))
 	b, _ := cacerts.FromPEM("b", throwawayCA(t, "b"))
-	withA := jre.NewJRE(dep, libpak.DependencyCache{}, libcnb.LayerTypes{Launch: true}, a, logger).LayerContributor.ExpectedMetadata
-	withB := jre.NewJRE(dep, libpak.DependencyCache{}, libcnb.LayerTypes{Launch: true}, b, logger).LayerContributor.ExpectedMetadata
+	withA := jre.NewJRE(dep, libpak.DependencyCache{}, libcnb.LayerTypes{Launch: true}, a, sbom.Tool{}, logger).LayerContributor.ExpectedMetadata
+	withB := jre.NewJRE(dep, libpak.DependencyCache{}, libcnb.LayerTypes{Launch: true}, b, sbom.Tool{}, logger).LayerContributor.ExpectedMetadata
 	if reflect.DeepEqual(withA, withB) {
 		t.Error("different certificates give the same layer metadata")
 	}

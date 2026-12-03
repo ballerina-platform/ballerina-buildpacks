@@ -12,6 +12,7 @@ import (
 	"github.com/paketo-buildpacks/libpak/v2/log"
 
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/central"
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/sbom"
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/version"
 )
 
@@ -73,7 +74,8 @@ func (b Build) Build(context libcnb.BuildContext, _ *libcnb.BuildResult) ([]libp
 	}
 
 	javaVersion, _ := entry.Metadata["java-version"].(string)
-	return []libpak.Contributable{NewDistribution(dep, dc, javaVersion, b.Logger)}, nil
+	tool := sbom.Tool{Name: context.Buildpack.Info.ID, Version: context.Buildpack.Info.Version}
+	return []libpak.Contributable{NewDistribution(dep, dc, javaVersion, tool, b.Logger)}, nil
 }
 
 // CentralDependency describes a distribution that Ballerina Central listed at detect, in the same
@@ -108,12 +110,13 @@ func CentralDependency(v, location, sha256 string) (libpak.BuildModuleDependency
 type Distribution struct {
 	LayerContributor libpak.DependencyLayerContributor
 	JavaVersion      string
+	SBOMTool         sbom.Tool
 	Logger           log.Logger
 }
 
-func NewDistribution(dependency libpak.BuildModuleDependency, cache libpak.DependencyCache, javaVersion string, logger log.Logger) Distribution {
+func NewDistribution(dependency libpak.BuildModuleDependency, cache libpak.DependencyCache, javaVersion string, tool sbom.Tool, logger log.Logger) Distribution {
 	contributor := libpak.NewDependencyLayerContributor(dependency, cache, libcnb.LayerTypes{Build: true, Cache: true}, logger)
-	return Distribution{LayerContributor: contributor, JavaVersion: javaVersion, Logger: logger}
+	return Distribution{LayerContributor: contributor, JavaVersion: javaVersion, SBOMTool: tool, Logger: logger}
 }
 
 func (d Distribution) Contribute(layer *libcnb.Layer) error {
@@ -121,7 +124,9 @@ func (d Distribution) Contribute(layer *libcnb.Layer) error {
 		return err
 	}
 	SetBuildEnvironment(layer, d.LayerContributor.Dependency.Version, d.JavaVersion)
-	return nil
+	// libpak writes the Syft SBOM; this adds CycloneDX, on every build, including when the
+	// cached layer is reused. The layer is build-only, so the SBOM is part of the build SBOM.
+	return sbom.WriteLayer(*layer, sbom.ForDependency(d.LayerContributor.Dependency, d.SBOMTool))
 }
 
 // SetBuildEnvironment tells later buildpacks which distribution was installed and which Java

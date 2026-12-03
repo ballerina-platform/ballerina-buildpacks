@@ -11,6 +11,7 @@ import (
 
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/cacerts"
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/java"
+	"github.com/ballerina-platform/ballerina-buildpacks/internal/sbom"
 )
 
 // Build installs the JRE that the plan asks for.
@@ -78,7 +79,8 @@ func (b Build) Build(context libcnb.BuildContext, _ *libcnb.BuildResult) ([]libp
 		Cache:  isTrue(entry.Metadata["build"]),
 		Launch: isTrue(entry.Metadata["launch"]),
 	}
-	contributables := []libpak.Contributable{NewJRE(dep, dc, types, certs, b.Logger)}
+	tool := sbom.Tool{Name: context.Buildpack.Info.ID, Version: context.Buildpack.Info.Version}
+	contributables := []libpak.Contributable{NewJRE(dep, dc, types, certs, tool, b.Logger)}
 	if types.Launch {
 		// Loads ca-certificates bindings into the truststore when the container starts.
 		contributables = append(contributables, NewHelper(context.Buildpack.Path, b.Logger))

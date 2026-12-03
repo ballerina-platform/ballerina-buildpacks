@@ -7,7 +7,7 @@ api = "0.10"
   description = "Installs the Ballerina distribution that builds the application"
   homepage = "https://github.com/ballerina-platform/ballerina-buildpacks"
   keywords = ["ballerina"]
-  sbom-formats = ["application/vnd.syft+json"]
+  sbom-formats = ["application/vnd.cyclonedx+json", "application/vnd.syft+json"]
 
   [[buildpack.licenses]]
     type = "Apache-2.0"
