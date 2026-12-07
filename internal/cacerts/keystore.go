@@ -123,13 +123,18 @@ func NewPasswordLessPKCS12Keystore(location string) (*PasswordLessPKCS12Keystore
 		return nil, err
 	}
 	// DecodeTrustStore drops the aliases, so each entry is named after its subject. Java keys
-	// entries by name, so a subject that is already taken gets the certificate's fingerprint too.
+	// entries by name, so a subject that is already taken gets the certificate's fingerprint too,
+	// and a number if another certificate's subject already reads that way.
 	var entries []pkcs12.TrustStoreEntry
 	taken := map[string]bool{}
 	for _, c := range certs {
-		name := c.Subject.String()
+		subject := c.Subject.String()
+		name := subject
 		if taken[strings.ToLower(name)] {
-			name = fmt.Sprintf("%s (%s)", name, fingerprint(c.Raw))
+			name = fmt.Sprintf("%s (%s)", subject, fingerprint(c.Raw))
+		}
+		for n := 2; taken[strings.ToLower(name)]; n++ {
+			name = fmt.Sprintf("%s (%s %d)", subject, fingerprint(c.Raw), n)
 		}
 		taken[strings.ToLower(name)] = true
 		entries = append(entries, pkcs12.TrustStoreEntry{Cert: c, FriendlyName: name})
