@@ -149,26 +149,28 @@ func linksStayInside(appDir, src string) error {
 	if err != nil {
 		return err
 	}
-	inside := func(p string) error {
+	inside := func(p string) (string, error) {
 		real, err := filepath.EvalSymlinks(p)
 		if err != nil {
-			return err
+			return "", err
 		}
 		rel, err := filepath.Rel(root, real)
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return fmt.Errorf("links to %s, outside the application", real)
+			return "", fmt.Errorf("links to %s, outside the application", real)
 		}
-		return nil
+		return real, nil
 	}
-	if err := inside(src); err != nil {
+	real, err := inside(src)
+	if err != nil {
 		return err
 	}
-	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+	// WalkDir doesn't follow a root that is a symlink, so walk the directory it resolves to.
+	return filepath.WalkDir(real, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
-			if err := inside(p); err != nil {
+			if _, err := inside(p); err != nil {
 				return fmt.Errorf("contains %s, which %w", p, err)
 			}
 		}

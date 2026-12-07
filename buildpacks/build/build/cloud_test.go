@@ -118,7 +118,11 @@ func TestResolveCloudFilesRejectsLinksOutside(t *testing.T) {
 	if err := os.Symlink(secret, filepath.Join(pkg, "linked", "token")); err != nil {
 		t.Fatal(err)
 	}
-	for _, src := range []string{"token", "linked"} {
+	// A link to a directory inside the application that holds a link outside it.
+	if err := os.Symlink(filepath.Join(pkg, "linked"), filepath.Join(pkg, "dir-link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, src := range []string{"token", "linked", "dir-link"} {
 		_, err := build.ResolveCloudFiles(app, pkg, []project.CopyFile{{SourceFile: src, Target: "/x/"}})
 		if err == nil || !strings.Contains(err.Error(), "outside the application") {
 			t.Errorf("%s: expected a link outside the application, got %v", src, err)
