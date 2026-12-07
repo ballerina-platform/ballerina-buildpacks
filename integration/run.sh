@@ -28,7 +28,7 @@ fi
 logs="$(mktemp -d)"
 # Everything the cases create is named ${prefix}*, so cleanup can find it from any subshell and
 # leaves another run's containers and images alone.
-prefix="bp-it-$$-"
+prefix="bp-it-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')-"
 cleanup() {
   docker ps -aq --filter "name=^${prefix}" | xargs docker rm -f >/dev/null 2>&1 || true
   docker images --format '{{.Repository}}' | grep -E "(^|/)${prefix}" | sort -u |
