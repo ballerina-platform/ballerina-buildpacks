@@ -11,5 +11,5 @@ import (
 
 func main() {
 	logger := log.NewPaketoLogger(os.Stdout)
-	libpak.BuildpackMain(distribution.Detect, libpak.ContributableBuildFunc(distribution.Build{Logger: logger}.Build))
+	libpak.BuildpackMain(distribution.NewDetector().Detect, libpak.ContributableBuildFunc(distribution.Build{Logger: logger}.Build))
 }

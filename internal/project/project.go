@@ -33,6 +33,25 @@ type Project struct {
 
 	// Cloud is [build-options].cloud from Ballerina.toml, if set.
 	Cloud string
+
+	// Packages are the [[package]] entries of Dependencies.toml: the package itself and every
+	// package it depends on, as bal last resolved them.
+	Packages []Package
+}
+
+// Package is a [[package]] entry of Dependencies.toml.
+type Package struct {
+	Org     string `toml:"org"`
+	Name    string `toml:"name"`
+	Version string `toml:"version"`
+
+	// Scope is "testOnly" for packages that only the tests use, and empty otherwise.
+	Scope string `toml:"scope"`
+}
+
+// TestOnly reports whether only the package's tests use it, so it isn't in the executable.
+func (p Package) TestOnly() bool {
+	return strings.EqualFold(p.Scope, "testOnly")
 }
 
 // Dir returns the package directory for an application, honouring a relative project path.
@@ -94,11 +113,13 @@ func Load(dir string) (Project, error) {
 		Ballerina struct {
 			DistributionVersion string `toml:"distribution-version"`
 		} `toml:"ballerina"`
+		Packages []Package `toml:"package"`
 	}
 	if _, err := toml.DecodeFile(filepath.Join(dir, DependenciesToml), &d); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Project{}, fmt.Errorf("unable to parse %s\n%w", DependenciesToml, err)
 	}
 	p.DependenciesDistribution = strings.TrimSpace(d.Ballerina.DistributionVersion)
+	p.Packages = d.Packages
 
 	return p, nil
 }

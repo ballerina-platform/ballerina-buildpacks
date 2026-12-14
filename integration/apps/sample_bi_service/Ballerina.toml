@@ -1,0 +1,10 @@
+[package]
+org = "example"
+name = "sample_bi_service"
+version = "0.1.0"
+distribution = "2201.13.3"
+
+[build-options]
+observabilityIncluded = true
+remoteManagement = true
+

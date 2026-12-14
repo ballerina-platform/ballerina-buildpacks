@@ -3,6 +3,7 @@ package project_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/ballerina-platform/ballerina-buildpacks/internal/project"
@@ -33,6 +34,31 @@ cloud = "k8s"
 [ballerina]
 dependencies-toml-version = "2"
 distribution-version = "2201.13.7"
+
+[[package]]
+org = "acme"
+name = "greeter"
+version = "0.1.0"
+dependencies = [
+	{org = "ballerina", name = "http"}
+]
+modules = [
+	{org = "acme", packageName = "greeter", moduleName = "greeter"}
+]
+
+[[package]]
+org = "ballerina"
+name = "http"
+version = "2.14.1"
+dependencies = [
+	{org = "ballerina", name = "jballerina.java"}
+]
+
+[[package]]
+org = "ballerina"
+name = "test"
+version = "0.0.0"
+scope = "testOnly"
 `)
 
 	p, err := project.Load(dir)
@@ -44,6 +70,17 @@ distribution-version = "2201.13.7"
 	}
 	if p.Org != "acme" || p.Name != "greeter" || p.Version != "0.1.0" || p.Cloud != "k8s" {
 		t.Errorf("unexpected project %+v", p)
+	}
+	want := []project.Package{
+		{Org: "acme", Name: "greeter", Version: "0.1.0"},
+		{Org: "ballerina", Name: "http", Version: "2.14.1"},
+		{Org: "ballerina", Name: "test", Version: "0.0.0", Scope: "testOnly"},
+	}
+	if !reflect.DeepEqual(p.Packages, want) {
+		t.Errorf("packages %+v", p.Packages)
+	}
+	if p.Packages[1].TestOnly() || !p.Packages[2].TestOnly() {
+		t.Error("TestOnly is wrong")
 	}
 }
 

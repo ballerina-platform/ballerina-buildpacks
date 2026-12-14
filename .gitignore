@@ -25,3 +25,6 @@ replay_pid*
 
 # Buildpack packaging output
 /out/
+
+# bal build output of the integration test apps
+integration/apps/*/target/
