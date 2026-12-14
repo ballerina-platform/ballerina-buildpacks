@@ -27,12 +27,13 @@ fi
 
 logs="$(mktemp -d)"
 # Everything the cases create is named ${prefix}*, so cleanup can find it from any subshell and
-# leaves another run's containers and images alone.
+# leaves another run's containers, images and cache volumes alone.
 prefix="bp-it-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')-"
 cleanup() {
   docker ps -aq --filter "name=^${prefix}" | xargs docker rm -f >/dev/null 2>&1 || true
   docker images --format '{{.Repository}}' | grep -E "(^|/)${prefix}" | sort -u |
     xargs docker rmi -f >/dev/null 2>&1 || true
+  docker volume ls -q --filter "name=^${prefix}" | xargs docker volume rm -f >/dev/null 2>&1 || true
   rm -rf "${logs}"
 }
 trap cleanup EXIT
@@ -47,6 +48,8 @@ build() {
   local name="$1" path="$2"; shift 2
   local image="${prefix}${name}"
   local args=(--builder "${builder}" --path "${path}" --trust-builder --pull-policy if-not-present)
+  # Cache volumes are named after the case, so a rebuild of the same case reuses them.
+  args+=(--cache "type=build;format=volume;name=${prefix}${name}-build;type=launch;format=volume;name=${prefix}${name}-launch")
   if [[ -n "${registry}" ]]; then
     image="${registry}/${prefix}${name}"
     args+=(--publish --network host)
