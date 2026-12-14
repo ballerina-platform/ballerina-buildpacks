@@ -49,7 +49,11 @@ build() {
   local image="${prefix}${name}"
   local args=(--builder "${builder}" --path "${path}" --trust-builder --pull-policy if-not-present)
   # Cache volumes are named after the case, so a rebuild of the same case reuses them.
-  args+=(--cache "type=build;format=volume;name=${prefix}${name}-build;type=launch;format=volume;name=${prefix}${name}-launch")
+  # pack takes one cache type per --cache.
+  args+=(
+    --cache "type=build;format=volume;name=${prefix}${name}-build"
+    --cache "type=launch;format=volume;name=${prefix}${name}-launch"
+  )
   if [[ -n "${registry}" ]]; then
     image="${registry}/${prefix}${name}"
     args+=(--publish --network host)
